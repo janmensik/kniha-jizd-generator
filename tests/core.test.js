@@ -1,0 +1,82 @@
+const test = require('node:test'), assert = require('node:assert');
+const C = require('../js/core.js');
+
+function base(over = {}) {
+  const s = {
+    vehicle: { company: 'Test', ico: '', plate: '1AB 2345', make: 'Octavia', fuel: 'nafta', driver: 'Řidič', consumption: 6, tank: 50 },
+    period: { from: '2025-01-01', to: '2025-12-31', odoStart: 100000, odoEnd: 125000, privateMode: 'km', privateValue: 3000 },
+    days: { weekdays: [true, true, true, true, true, false, false], everyDay: false, holidays: false, exclusions: [], maxTrips: 2, earliest: '07:00', latest: '09:00', speed: 60, chainPct: 10 },
+    home: { name: 'Praha', address: 'Praha' },
+    places: [
+      { id: 'a', name: 'Kladno', address: 'Kladno', km: 30, weight: 3, stay: 60, reasons: ['servis', 'porada'] },
+      { id: 'b', name: 'Beroun', address: 'Beroun', km: 35, weight: 2, stay: 60, reasons: ['konzultace'] },
+      { id: 'c', name: 'Brno', address: 'Brno', km: 205, weight: 1, stay: 120, reasons: ['prodej'] }],
+    pairs: { 'a|b': { km: 32 } }, fuels: []
+  };
+  for (const k in over) s[k] = Array.isArray(over[k]) ? over[k] : { ...s[k], ...over[k] };
+  return s;
+}
+function invariants(s, r) {
+  let odo = s.period.odoStart, prev = null;
+  for (const x of r.rows) {
+    assert.equal(x.odoFrom, odo); odo = x.odoTo; assert.ok(x.km > 0);
+    if (x.dep != null) {
+      assert.ok(x.dep >= 0 && x.arr > x.dep && x.arr < 1440, JSON.stringify(x));
+      if (prev && prev.date === x.date) { assert.ok(x.dep >= prev.arr); assert.equal(x.from, prev.to); }
+      prev = x;
+    }
+  }
+  assert.equal(odo, s.period.odoEnd); assert.ok(r.totals.unexplained >= 0);
+  const allowed = new Set(C.eligibleDays(s));
+  r.rows.filter(x => x.kind === 'služební').forEach(x => assert.ok(allowed.has(x.date)));
+}
+
+test('svátky', () => {
+  for (const d of ['2025-04-18', '2025-04-21', '2026-04-03', '2026-04-06', '2026-12-24']) assert.ok(C.isHoliday(d), d);
+  assert.ok(!C.isHoliday('2026-12-23'));
+});
+test('čísla a data', () => {
+  assert.equal(C.parseNumber('1 735,50'), 1735.5); assert.equal(C.parseNumber('1.735,50 Kč'), 1735.5);
+  assert.equal(C.parseNumber('48.20'), 48.2); assert.equal(C.parseNumber('x'), null);
+  assert.equal(C.parseOdo('125.430'), 125430); assert.equal(C.parseDate('5. 1. 2026'), '2026-01-05'); assert.equal(C.parseDate('31.02.2026'), null);
+});
+test('rok drží tachometr, toleranci a četnosti pro mnoho seedů', () => {
+  const s = base();
+  for (let i = 0; i < 100; i++) {
+    const r = C.generate(s, i); invariants(s, r);
+    assert.ok(r.totals.unexplained <= 25000 * 0.02, `seed ${i}: ${r.totals.unexplained}`);
+    r.places.forEach(p => assert.ok(Math.abs(p.share - p.wanted) < 0.12, `${p.name} ${p.share} ${p.wanted}`));
+  }
+});
+test('stejný seed dá stejný výsledek', () => assert.deepEqual(C.generate(base(), 5), C.generate(base(), 5)));
+test('každý den včetně víkendů a svátků', () => {
+  const s = base({ days: { weekdays: Array(7).fill(true), everyDay: true, holidays: true } });
+  for (let i = 0; i < 30; i++) { const r = C.generate(s, i); invariants(s, r); assert.equal(r.totals.usedDays, 365); assert.ok(r.totals.unexplained <= 500); }
+});
+test('příliš malý nájezd na každodenní provoz se ohlásí', () => {
+  const s = base({ period: { odoEnd: 105000 }, days: { everyDay: true } }), r = C.generate(s, 1);
+  invariants(s, r); assert.ok(r.warnings.some(w => w.includes('každý povolený den')));
+});
+test('příliš velký nájezd zůstane nevysvětlený', () => {
+  const s = base({ period: { odoEnd: 900000 } }), r = C.generate(s, 1);
+  invariants(s, r); assert.ok(r.warnings.some(w => w.includes('2 %')));
+});
+test('výluky, krátké období, jediná lokalita, dlouhé cesty', () => {
+  const s = base({ days: { exclusions: [{ from: '2025-07-01', to: '2025-07-31' }] } });
+  const r = C.generate(s, 3); invariants(s, r); assert.ok(!r.rows.some(x => x.kind === 'služební' && x.date.startsWith('2025-07')));
+  const q = base({ period: { from: '2025-03-03', to: '2025-03-07', odoEnd: 100150, privateValue: 0 } }); q.places = [q.places[0]];
+  const r2 = C.generate(q, 1); invariants(q, r2); assert.equal(r2.totals.trips, 120);
+  const l = base({ period: { odoEnd: 200000 } }); l.places = [{ ...l.places[2], km: 520, stay: 240 }];
+  for (let i = 0; i < 20; i++) invariants(l, C.generate(l, i));
+});
+test('soukromé km procentem', () => assert.deepEqual(C.targets(base({ period: { privateMode: 'pct', privateValue: 20 } })), { total: 25000, priv: 5000, business: 20000 }));
+test('CSV, mapování a kontrola tankování', () => {
+  const csv = C.parseCsv('\uFEFFdatum;cas;rz;palivo;litry;cena_celkem;misto;tachometr;doklad\r\n15.01.2025;07:42;1AB2345;nafta;48,20;1735,00;"Kladno; Shell";100900;F1\r\n16.01.2025;;9XX9999;nafta;40;1;Brno;;\r\nxx;;1AB2345;;;;;;\r\n20.03.2025;;;nafta;80;;Ostrava;;');
+  const r = C.readFuels(csv, C.guessMapping(csv.header), '1AB 2345');
+  assert.equal(r.fuels.length, 2); assert.equal(r.otherPlate, 1); assert.equal(r.errors.length, 1); assert.equal(r.fuels[0].odo, 100900);
+  const s = base({ fuels: r.fuels }), g = C.generate(s, 2); invariants(s, g);
+  assert.ok(g.fuel.items[1].issues.some(x => x.includes('nádrže'))); assert.ok(g.fuel.notes.some(x => x.includes('nižší')));
+  const day = g.rows.filter(x => x.date === '2025-01-15'); if (day.length) assert.ok(day.some(x => x.placeId === 'a'));
+  assert.equal(C.guessMapping(['Datum', 'Množství', 'Čerpací stanice']).misto, 2);
+});
+test('validace', () => { const s = base(); s.places[0].km = null; s.vehicle.plate = ''; assert.equal(C.validate(s).length, 2); assert.throws(() => C.generate(s, 1)); });

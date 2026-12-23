@@ -1,0 +1,34 @@
+# GRENKO – modelová kniha jízd pro kontrolu
+
+Statická stránka, která pro jedno vozidlo sestaví **modelovou** knihu jízd ze stavu tachometru, dnů provozu a lokalit s četností návštěv. Pověřená osoba ji porovná se skutečnou knihou jízd od zaměstnance.
+
+Jízdy v modelu jsou dopočtené, ne skutečné. Každá tabulka náhledu, každá tištěná stránka i každý list XLSX proto nese popisek „GRENKO – modelová kniha jízd pro kontrolu“. Popisek nejde vypnout a hlídají ho testy.
+
+## Spuštění
+
+Otevřete `index.html` v prohlížeči. Nic se neinstaluje ani nesestavuje.
+
+## Jak se počítá
+
+- Nájezd je rozdíl stavů tachometru. Po odečtení soukromých km zbývá cíl pro služební cesty.
+- Cesty se vybírají podle zadané četnosti lokalit. Tachometr se nikdy nepřekročí, zbytek je v řádku „nevysvětlené km“. Nad 2 % nájezdu se zobrazí upozornění.
+- Vzdálenosti se zaokrouhlují na celé km. Soukromé km jsou souhrnně na konci měsíce.
+- Tankování jízdy nepřidává. Vhodná cesta se jen přesune na den tankování a nesoulad se vypíše (místo, objem nádrže, tachometr, spotřeba).
+
+## Vzdálenosti
+
+Km lze zadat ručně, nebo dohledat přes [openrouteservice](https://openrouteservice.org) s vlastním bezplatným klíčem. Službě se odesílají jen adresy, případně názvy lokalit bez adresy.
+
+## CSV s tankováním
+
+Středník, UTF-8 (čte i Windows-1250), desetinná čárka. Povinné jsou `datum`, `litry` a `misto`, vzor je v `ukazky/tankovani.csv`. Jinak pojmenované sloupce se přiřadí při nahrání.
+
+## Data
+
+Vše zůstává v local storage prohlížeče. Zálohu do JSON uložíte tlačítkem v záhlaví, klíč openrouteservice v ní není.
+
+## Testy
+
+```
+node --test tests/*.test.js
+```

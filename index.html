@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://api.heigit.org; base-uri 'none'; form-action 'none'">
+<title>GRENKO – modelová kniha jízd pro kontrolu</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <h1><span class="code">GRENKO</span> modelová kniha jízd pro kontrolu</h1>
+  <div class="actions">
+    <button type="button" id="newVehicle">Nové vozidlo</button>
+    <button type="button" id="backup">Uložit zálohu</button>
+    <label class="button">Obnovit zálohu<input type="file" id="restore" accept=".json,application/json"></label>
+  </div>
+</header>
+<p id="notice" class="notice" role="status" hidden></p>
+
+<main id="form">
+  <section>
+    <h2>Vozidlo</h2>
+    <div class="grid">
+      <label>Registrační značka<input data-bind="vehicle.plate" autocomplete="off"></label>
+      <label>Značka a model<input data-bind="vehicle.make"></label>
+      <label>Palivo<select data-bind="vehicle.fuel"><option>nafta</option><option>benzín</option><option>LPG</option><option>CNG</option></select></label>
+      <label>Řidič<input data-bind="vehicle.driver"></label>
+      <label>Firma<input data-bind="vehicle.company"></label>
+      <label>IČO<input data-bind="vehicle.ico" inputmode="numeric"></label>
+      <label>Spotřeba (l/100 km)<input data-bind="vehicle.consumption" data-type="num" inputmode="decimal"></label>
+      <label>Objem nádrže (l)<input data-bind="vehicle.tank" data-type="num" inputmode="decimal"></label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Období a kilometry</h2>
+    <div class="grid">
+      <label>Od<input type="date" data-bind="period.from"></label>
+      <label>Do<input type="date" data-bind="period.to"></label>
+      <label>Tachometr na začátku<input data-bind="period.odoStart" data-type="odo" inputmode="numeric"></label>
+      <label>Tachometr na konci<input data-bind="period.odoEnd" data-type="odo" inputmode="numeric"></label>
+      <label>Soukromé jízdy<input data-bind="period.privateValue" data-type="num" inputmode="decimal"></label>
+      <label>Jednotka<select data-bind="period.privateMode"><option value="km">km za období</option><option value="pct">% z nájezdu</option></select></label>
+    </div>
+    <p id="targetInfo" class="hint"></p>
+  </section>
+
+  <section>
+    <h2>Dny jízd</h2>
+    <fieldset class="days"><legend>Kdy se smí jezdit</legend><div id="weekdays"></div>
+      <button type="button" class="link" id="presetWork">Pracovní dny</button> <button type="button" class="link" id="presetAll">Každý den</button></fieldset>
+    <label class="check"><input type="checkbox" data-bind="days.holidays"> Jezdí se i o státních svátcích</label>
+    <label class="check"><input type="checkbox" data-bind="days.everyDay"> Vozidlo musí vyjet každý povolený den</label>
+    <div class="grid">
+      <label>Nejvýše cest za den<input type="number" min="1" max="10" data-bind="days.maxTrips" data-type="num"></label>
+      <label>První odjezd od<input type="time" data-bind="days.earliest"></label>
+      <label>První odjezd do<input type="time" data-bind="days.latest"></label>
+      <label>Průměrná rychlost (km/h)<input type="number" min="10" max="130" data-bind="days.speed" data-type="num"></label>
+      <label>Cesty se dvěma zastávkami (%)<input type="number" min="0" max="100" data-bind="days.chainPct" data-type="num"></label>
+    </div>
+    <h3>Výluky (dovolená, odstávka)</h3>
+    <div id="exclusions"></div>
+    <button type="button" id="addExclusion">Přidat výluku</button>
+  </section>
+
+  <section>
+    <h2>Lokality</h2>
+    <div class="grid two">
+      <label>Hlavní adresa, název v knize<input data-bind="home.name" placeholder="Sídlo firmy, Praha"></label>
+      <label>Hlavní adresa pro vyhledání<input data-bind="home.address" placeholder="Ulice 1, 110 00 Praha"><small id="homeGeo"></small></label>
+    </div>
+    <div class="scroll"><table class="edit" id="places"><thead><tr><th>Název v knize</th><th>Adresa pro vyhledání</th><th>Km tam</th><th>Jak často</th><th>Zastávka (min)</th><th>Důvody jízdy, každý na řádek</th><th></th></tr></thead><tbody></tbody></table></div>
+    <button type="button" id="addPlace">Přidat lokalitu</button>
+    <div class="lookup">
+      <label>Klíč openrouteservice<input type="password" id="orsKey" autocomplete="off"></label>
+      <button type="button" id="lookup">Dohledat vzdálenosti</button>
+      <p class="hint">Službě openrouteservice (HeiGIT, Německo) se odešlou jen adresy, nebo názvy lokalit bez adresy. Klíč je zdarma na <a href="https://account.heigit.org" target="_blank" rel="noopener noreferrer">account.heigit.org</a>, zůstává v tomto prohlížeči a do zálohy se neukládá. Ručně zadané km se nepřepíšou. Data © přispěvatelé <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</p>
+    </div>
+    <details id="pairsBox"><summary>Vzdálenosti mezi lokalitami (pro cesty se dvěma zastávkami)</summary><div id="pairs"></div></details>
+  </section>
+
+  <section>
+    <h2>Tankování</h2>
+    <p class="hint">Nepovinné. CSV s datem, litry a místem, volitelně čas, RZ, palivo, cena, tachometr a doklad.</p>
+    <div class="actions"><label class="button">Nahrát CSV<input type="file" id="fuelFile" accept=".csv,text/csv,text/plain"></label><button type="button" id="fuelSample">Stáhnout vzor CSV</button><button type="button" id="fuelClear">Odebrat tankování</button></div>
+    <div id="fuelMap"></div>
+    <p id="fuelInfo" class="hint"></p>
+  </section>
+
+  <div class="run"><button type="button" class="primary" id="generate">Vygenerovat knihu jízd</button></div>
+  <ul id="errors" class="errors" role="alert" hidden></ul>
+</main>
+
+<section id="result" hidden>
+  <div class="resultbar">
+    <h2>Výsledek</h2>
+    <div class="actions"><button type="button" id="xlsx">Exportovat XLSX</button><button type="button" id="print">Tisk nebo PDF</button></div>
+  </div>
+  <p id="stale" class="notice" hidden>Zadání se od vygenerování změnilo. Výsledek odpovídá původnímu zadání, vygenerujte knihu znovu.</p>
+  <p id="facts" class="facts"></p>
+  <ul id="warnings" class="warnings"></ul>
+  <div id="paper"></div>
+</section>
+<script src="js/core.js"></script>
+<script src="js/xlsx.js"></script>
+<script src="js/export.js"></script>
+<script src="js/distance.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
