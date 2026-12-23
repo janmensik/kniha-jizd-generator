@@ -26,8 +26,8 @@ button.primary { background:var(--accent); border-color:var(--accent); color:#ff
 .actions { display:flex; flex-wrap:wrap; gap:8px; }
 .hint { color:var(--muted); font-size:13px; margin:10px 0 0; max-width:85ch; } a { color:var(--accent); }
 .scroll,#paper { overflow-x:auto; }
-.edit { width:100%; min-width:900px; border-collapse:collapse; margin-bottom:10px; } .edit th { text-align:left; font-size:13px; font-weight:500; color:var(--muted); padding:0 6px 4px; } .edit td { vertical-align:top; padding:4px 6px; }
-.edit td:nth-child(3),.edit td:nth-child(5) { width:92px; } .edit td:nth-child(4) { width:150px; } .edit td:last-child { width:96px; }
+.edit { width:100%; min-width:960px; border-collapse:collapse; margin-bottom:10px; } .edit th { text-align:left; font-size:13px; font-weight:500; color:var(--muted); padding:0 6px 4px; } .edit td { vertical-align:top; padding:4px 6px; }
+.edit td:nth-child(3) { width:84px; } .edit td:nth-child(5) { width:168px; } .range { display:flex; gap:6px; align-items:center; } .range span { color:var(--muted); font-size:13px; } .edit td:nth-child(4) { width:150px; } .edit td:last-child { width:96px; }
 small { display:block; color:var(--muted); font-size:12px; }
 .lookup { display:grid; grid-template-columns:minmax(220px,360px) auto 1fr; gap:0 12px; align-items:end; margin-top:16px; } .lookup button { justify-self:start; } .lookup .hint { grid-column:1/-1; }
 details { margin-top:16px; } summary { cursor:pointer; }

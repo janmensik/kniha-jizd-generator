@@ -8,9 +8,9 @@ function base(over = {}) {
     days: { weekdays: [true, true, true, true, true, false, false], everyDay: false, holidays: false, exclusions: [], maxTrips: 2, earliest: '07:00', latest: '09:00', speed: 60, chainPct: 10 },
     home: { name: 'Praha', address: 'Praha' },
     places: [
-      { id: 'a', name: 'Kladno', address: 'Kladno', km: 30, weight: 3, stay: 60, reasons: ['servis', 'porada'] },
-      { id: 'b', name: 'Beroun', address: 'Beroun', km: 35, weight: 2, stay: 60, reasons: ['konzultace'] },
-      { id: 'c', name: 'Brno', address: 'Brno', km: 205, weight: 1, stay: 120, reasons: ['prodej'] }],
+      { id: 'a', name: 'Kladno', address: 'Kladno', km: 30, weight: 3, stayMin: 30, stayMax: 60, reasons: ['servis', 'porada'] },
+      { id: 'b', name: 'Beroun', address: 'Beroun', km: 35, weight: 2, stayMin: 30, stayMax: 60, reasons: ['konzultace'] },
+      { id: 'c', name: 'Brno', address: 'Brno', km: 205, weight: 1, stayMin: 60, stayMax: 120, reasons: ['prodej'] }],
     pairs: { 'a|b': { km: 32 } }, fuels: []
   };
   for (const k in over) s[k] = Array.isArray(over[k]) ? over[k] : { ...s[k], ...over[k] };
@@ -66,7 +66,7 @@ test('výluky, krátké období, jediná lokalita, dlouhé cesty', () => {
   const r = C.generate(s, 3); invariants(s, r); assert.ok(!r.rows.some(x => x.kind === 'služební' && x.date.startsWith('2025-07')));
   const q = base({ period: { from: '2025-03-03', to: '2025-03-07', odoEnd: 100150, privateValue: 0 } }); q.places = [q.places[0]];
   const r2 = C.generate(q, 1); invariants(q, r2); assert.equal(r2.totals.trips, 120);
-  const l = base({ period: { odoEnd: 200000 } }); l.places = [{ ...l.places[2], km: 520, stay: 240 }];
+  const l = base({ period: { odoEnd: 200000 } }); l.places = [{ ...l.places[2], km: 520, stayMin: 60, stayMax: 150 }];
   for (let i = 0; i < 20; i++) invariants(l, C.generate(l, i));
 });
 test('soukromé km procentem', () => assert.deepEqual(C.targets(base({ period: { privateMode: 'pct', privateValue: 20 } })), { total: 25000, priv: 5000, business: 20000 }));
@@ -78,5 +78,18 @@ test('CSV, mapování a kontrola tankování', () => {
   assert.ok(g.fuel.items[1].issues.some(x => x.includes('nádrže'))); assert.ok(g.fuel.notes.some(x => x.includes('nižší')));
   const day = g.rows.filter(x => x.date === '2025-01-15'); if (day.length) assert.ok(day.some(x => x.placeId === 'a'));
   assert.equal(C.guessMapping(['Datum', 'Množství', 'Čerpací stanice']).misto, 2);
+});
+test('délka zastávky je náhodná a vždy v zadaném rozmezí', () => {
+  const s = base({ days: { chainPct: 40, maxTrips: 3 }, period: { odoEnd: 160000 } });
+  Object.assign(s.places[0], { stayMin: 20, stayMax: 40 }); Object.assign(s.places[1], { stayMin: 17, stayMax: 18 }); Object.assign(s.places[2], { stayMin: 90, stayMax: 240 });
+  const seen = { a: new Set(), b: new Set(), c: new Set() };
+  for (let i = 0; i < 40; i++) {
+    const r = C.generate(s, i); invariants(s, r);
+    r.rows.forEach((x, k) => { if (!x.placeId) return; const p = s.places.find(y => y.id === x.placeId), stay = r.rows[k + 1].dep - x.arr; assert.ok(stay >= p.stayMin && stay <= p.stayMax, `${p.name} ${stay}`); seen[p.id].add(stay); });
+  }
+  assert.deepEqual([...seen.a].sort(), [20, 25, 30, 35, 40]); assert.deepEqual([...seen.b].sort(), [17, 18]); assert.ok(seen.c.has(90) && seen.c.has(240));
+});
+test('chybné rozmezí zastávky', () => {
+  for (const x of [{ stayMin: 60, stayMax: 30 }, { stayMin: null, stayMax: 30 }, { stayMin: 60, stayMax: 1300 }]) { const s = base(); Object.assign(s.places[0], x); assert.equal(C.validate(s).length, 1); }
 });
 test('validace', () => { const s = base(); s.places[0].km = null; s.vehicle.plate = ''; assert.equal(C.validate(s).length, 2); assert.throws(() => C.generate(s, 1)); });

@@ -4,7 +4,7 @@ const st = {
   vehicle: { company: 'A & B <s.r.o.>', ico: '123', plate: '1AB 2345', make: 'Octavia', fuel: 'nafta', driver: 'Řidič', consumption: 6, tank: 50 },
   period: { from: '2025-01-01', to: '2025-12-31', odoStart: 100000, odoEnd: 125000, privateMode: 'km', privateValue: 3000 },
   days: { weekdays: [1, 1, 1, 1, 1, 0, 0], everyDay: false, holidays: false, exclusions: [], maxTrips: 2, earliest: '07:00', latest: '09:00', speed: 60, chainPct: 0 },
-  home: { name: 'Praha', address: '' }, places: [{ id: 'a', name: '<img src=x>', address: '', km: 30, weight: 1, stay: 60, reasons: ['servis'] }], pairs: {},
+  home: { name: 'Praha', address: '' }, places: [{ id: 'a', name: '<img src=x>', address: '', km: 30, weight: 1, stayMin: 30, stayMax: 60, reasons: ['servis'] }], pairs: {},
   fuels: [{ date: '2025-03-03', time: '08:00', fuel: 'nafta', liters: 40, price: 1500, place: 'Kladno', odo: null, doc: '' }]
 };
 const r = C.generate(st, 1);

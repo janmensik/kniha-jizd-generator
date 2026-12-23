@@ -122,6 +122,11 @@
     let a = seed >>> 0;
     return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
+  // Náhodná délka zastávky v rozmezí včetně krajů, pokud možno po pěti minutách.
+  function randomStay(x, rnd) {
+    const lo = Math.ceil(x.stayMin), hi = Math.max(lo, Math.floor(x.stayMax)), a = Math.ceil(lo / 5), b = Math.floor(hi / 5);
+    return a <= b ? 5 * (a + Math.floor(rnd() * (b - a + 1))) : lo + Math.floor(rnd() * (hi - lo + 1));
+  }
   function shuffle(arr, rnd) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } return arr; }
 
   /* ---------- vstupy ---------- */
@@ -163,7 +168,9 @@
       const n = x.name.trim() || 'Lokalita bez názvu';
       if (!x.name.trim()) e.push('Každá lokalita potřebuje název.');
       if (!(x.km > 0)) e.push(`${n}: chybí vzdálenost z hlavní adresy.`);
-      else if (2 * x.km / d.speed > HARD_HOURS) e.push(`${n}: cesta tam a zpět se nevejde do jednoho dne.`);
+      if (!(x.stayMin >= 1 && x.stayMax >= 1)) e.push(`${n}: vyplňte nejkratší a nejdelší zastávku.`);
+      else if (x.stayMin > x.stayMax) e.push(`${n}: nejkratší zastávka je delší než nejdelší.`);
+      else if (x.km > 0 && (2 * (x.min > 0 ? x.min : x.km / d.speed * 60) + x.stayMax) / 60 > HARD_HOURS) e.push(`${n}: cesta tam a zpět s nejdelší zastávkou se nevejde do jednoho dne.`);
       if (!x.reasons.some(r => r.trim())) e.push(`${n}: chybí důvod jízdy.`);
     }
     return [...new Set(e)];
@@ -174,7 +181,7 @@
     const speed = state.days.speed, used = state.places.filter(p => p.weight > 0);
     const W = used.reduce((s, p) => s + p.weight, 0);
     const leg = (km, min) => ({ km: Math.max(1, Math.round(km)), min: Math.max(5, Math.ceil((min > 0 ? min : km / speed * 60) / 5) * 5) });
-    const mk = (stops, legs, p) => ({ stops, legs, p, km: legs.reduce((s, l) => s + l.km, 0), min: legs.reduce((s, l) => s + l.min, 0) + stops.reduce((s, x) => s + (x.stay || 60), 0) });
+    const mk = (stops, legs, p) => ({ stops, legs, p, km: legs.reduce((s, l) => s + l.km, 0), min: legs.reduce((s, l) => s + l.min, 0) + stops.reduce((s, x) => s + x.stayMax, 0) });
     const singles = used.map(x => mk([x], [leg(x.km, x.min), leg(x.km, x.min)], x.weight / W));
     const chains = [], share = Math.min(100, Math.max(0, state.days.chainPct || 0)) / 100;
     if (share > 0) for (const a of used) for (const b of used) {
@@ -331,14 +338,11 @@
           const r = { date, dep: clock, arr: clock + leg.min, from, to: stop ? stop.name : state.home.name, placeId: stop ? stop.id : null,
             purpose: stop ? reasons[Math.floor(rnd() * reasons.length)].trim() : 'návrat', km: leg.km, kind: 'služební' };
           clock = r.arr; from = r.to; seq.push(r); tripKm += leg.km;
-          if (stop) clock += Math.max(5, five((stop.stay || 60) * (0.8 + rnd() * 0.4)));
+          if (stop) clock += randomStay(stop, rnd);
         });
       });
       let end = seq[seq.length - 1].arr;
       if (end > 1435) { const s = Math.min(seq[0].dep, end - 1435); seq.forEach(r => { r.dep -= s; r.arr -= s; }); end -= s; }
-      if (end > 1435) { // zkrátit prodlevy, když ani posun nestačí
-        let c = 0; seq.forEach(r => { const m = r.arr - r.dep; r.dep = c; r.arr = c + m; c = r.arr + 5; }); end = seq[seq.length - 1].arr;
-      }
       if (end > 1320) lateDays++;
       rows.push(...seq);
     }

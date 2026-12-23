@@ -12,6 +12,7 @@ Otevřete `index.html` v prohlížeči. Nic se neinstaluje ani nesestavuje.
 
 - Nájezd je rozdíl stavů tachometru. Po odečtení soukromých km zbývá cíl pro služební cesty.
 - Cesty se vybírají podle zadané četnosti lokalit. Tachometr se nikdy nepřekročí, zbytek je v řádku „nevysvětlené km“. Nad 2 % nájezdu se zobrazí upozornění.
+- Délka každé zastávky se losuje v rozmezí od–do zadaném u lokality.
 - Vzdálenosti se zaokrouhlují na celé km. Soukromé km jsou souhrnně na konci měsíce.
 - Tankování jízdy nepřidává. Vhodná cesta se jen přesune na den tankování a nesoulad se vypíše (místo, objem nádrže, tachometr, spotřeba).
 

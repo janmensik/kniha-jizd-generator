@@ -1,11 +1,11 @@
 (function () {
   'use strict';
   const C = window.Core, O = window.Output, esc = O.esc, $ = id => document.getElementById(id);
-  const KEY = 'grenko.state', RKEY = 'grenko.result', OKEY = 'grenko.orsKey';
+  const KEY = 'grenko.state', RKEY = 'grenko.result', OKEY = 'grenko.orsKey', RVER = 2; // RVER zvýšit, když se změní výpočet
   const FREQ = [[0, 'nejezdí se'], [1, 'výjimečně'], [3, 'občas'], [6, 'často'], [10, 'velmi často']];
   const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
   const uid = () => 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
-  const newPlace = () => ({ id: uid(), name: '', address: '', km: null, min: null, auto: false, geo: null, weight: 3, stay: 60, reasons: ['konzultace s klientem'] });
+  const newPlace = () => ({ id: uid(), name: '', address: '', km: null, min: null, auto: false, geo: null, weight: 3, stayMin: 30, stayMax: 90, reasons: ['konzultace s klientem'] });
 
   function defaults() {
     const y = new Date().getFullYear();
@@ -15,6 +15,12 @@
       days: { weekdays: [true, true, true, true, true, false, false], everyDay: false, holidays: false, exclusions: [], maxTrips: 2, earliest: '07:00', latest: '09:00', speed: 60, chainPct: 10 },
       home: { name: '', address: '', geo: null }, places: [newPlace()], pairs: {}, fuels: []
     };
+  }
+  // Starší data mají jednu délku zastávky, která se losovala s odchylkou 20 %.
+  function stayRange(p, num) {
+    const old = num(p.stay);
+    if (old > 0 && p.stayMin === undefined && p.stayMax === undefined) { const r = k => Math.max(5, Math.round(old * k / 5) * 5); return { stayMin: r(0.8), stayMax: r(1.2) }; }
+    return { stayMin: num(p.stayMin), stayMax: num(p.stayMax) };
   }
   // Převezme jen známá pole se správným typem, záloha může být poškozená nebo cizí.
   function normalize(raw) {
@@ -29,7 +35,7 @@
     if (arr(obj(raw.days).weekdays).length === 7) d.days.weekdays = raw.days.weekdays.map(Boolean);
     d.days.exclusions = arr(obj(raw.days).exclusions).map(obj).map(x => ({ from: str(x.from), to: str(x.to), note: str(x.note) }));
     const h = obj(raw.home); d.home = { name: str(h.name), address: str(h.address), geo: geo(h.geo) };
-    d.places = arr(raw.places).map(obj).map(p => ({ id: str(p.id) || uid(), name: str(p.name), address: str(p.address), km: num(p.km), min: num(p.min), auto: !!p.auto, geo: geo(p.geo), weight: Math.max(0, num(p.weight) || 0), stay: num(p.stay) || 60, reasons: arr(p.reasons).map(str) }));
+    d.places = arr(raw.places).map(obj).map(p => ({ id: str(p.id) || uid(), name: str(p.name), address: str(p.address), km: num(p.km), min: num(p.min), auto: !!p.auto, geo: geo(p.geo), weight: Math.max(0, num(p.weight) || 0), ...stayRange(p, num), reasons: arr(p.reasons).map(str) }));
     for (const k in obj(raw.pairs)) { const p = obj(raw.pairs[k]); if (num(p.km) > 0) d.pairs[k] = { km: p.km, min: num(p.min), auto: !!p.auto }; }
     d.fuels = arr(raw.fuels).map(obj).filter(f => C.isIso(f.date) && num(f.liters) > 0).map(f => ({ date: f.date, time: str(f.time), fuel: str(f.fuel), liters: f.liters, price: num(f.price), place: str(f.place), odo: num(f.odo), doc: str(f.doc) }));
     return d;
@@ -37,9 +43,9 @@
   const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) { notice('Prohlížeč data neuložil. Uložte si zálohu do souboru.', true); } }
 
-  let state = normalize(load(KEY) || defaults()), result = null, csv = null;
+  let state = normalize(load(KEY) || defaults()), result = null, csv = null, outdated = false;
   try { // výsledek se počítá znovu ze zadání a seedu, takže nemůže být podvržený ani poškozený
-    const saved = load(RKEY); if (saved) { const st = normalize(saved.state); result = { state: st, data: C.generate(st, saved.seed) }; }
+    const saved = load(RKEY); if (saved && saved.version !== RVER) outdated = true; else if (saved) { const st = normalize(saved.state); result = { state: st, data: C.generate(st, saved.seed) }; }
   } catch (e) { result = null; }
 
   function notice(text, error) { const n = $('notice'); n.textContent = text; n.className = 'notice' + (error ? ' error' : ''); n.hidden = !text; }
@@ -89,7 +95,7 @@
     if (soft) { state.places.forEach((p, i) => { const tr = $('places').tBodies[0].rows[i]; if (tr) { tr.querySelector('small').textContent = geoNote(p); const km = tr.querySelector('[data-f=km]'); if (km !== document.activeElement) km.value = show(p.km); } }); return; }
     $('places').tBodies[0].innerHTML = state.places.map((p, i) => {
       const opts = FREQ.some(f => f[0] === p.weight) ? FREQ : [...FREQ, [p.weight, `váha ${show(p.weight)}`]];
-      return `<tr data-i="${i}"><td><input data-f="name" aria-label="Název lokality" value="${esc(p.name)}"></td><td><input data-f="address" aria-label="Adresa lokality" value="${esc(p.address)}"><small>${esc(geoNote(p))}</small></td><td><input data-f="km" aria-label="Kilometry tam" inputmode="decimal" value="${show(p.km)}"></td><td><select data-f="weight" aria-label="Jak často">${opts.map(([v, t]) => `<option value="${v}"${v === p.weight ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><input data-f="stay" aria-label="Délka zastávky v minutách" inputmode="numeric" value="${show(p.stay)}"></td><td><textarea data-f="reasons" aria-label="Důvody jízdy" rows="2">${esc(p.reasons.join('\n'))}</textarea></td><td><button type="button" data-del>Odebrat</button></td></tr>`;
+      return `<tr data-i="${i}"><td><input data-f="name" aria-label="Název lokality" value="${esc(p.name)}"></td><td><input data-f="address" aria-label="Adresa lokality" value="${esc(p.address)}"><small>${esc(geoNote(p))}</small></td><td><input data-f="km" aria-label="Kilometry tam" inputmode="decimal" value="${show(p.km)}"></td><td><select data-f="weight" aria-label="Jak často">${opts.map(([v, t]) => `<option value="${v}"${v === p.weight ? ' selected' : ''}>${t}</option>`).join('')}</select></td><td><div class="range"><input data-f="stayMin" aria-label="Nejkratší zastávka v minutách" inputmode="numeric" value="${show(p.stayMin)}"><span>až</span><input data-f="stayMax" aria-label="Nejdelší zastávka v minutách" inputmode="numeric" value="${show(p.stayMax)}"></div></td><td><textarea data-f="reasons" aria-label="Důvody jízdy" rows="2">${esc(p.reasons.join('\n'))}</textarea></td><td><button type="button" data-del>Odebrat</button></td></tr>`;
     }).join('');
   }
   // Po změně adresy už dohledané vzdálenosti neplatí. Ručně zadané zůstávají.
@@ -103,7 +109,7 @@
   $('places').addEventListener('input', e => {
     const f = e.target.dataset.f, p = state.places[+e.target.closest('tr').dataset.i]; if (!f) return;
     if (f === 'km') { p.km = readNum(e.target); p.min = null; p.auto = false; }
-    else if (f === 'stay') p.stay = readNum(e.target) || 60;
+    else if (f === 'stayMin' || f === 'stayMax') p[f] = readNum(e.target);
     else if (f === 'weight') p.weight = +e.target.value;
     else if (f === 'reasons') p.reasons = e.target.value.split('\n').filter(x => x.trim());
     else { p[f] = e.target.value; dropAuto(p); renderPlaces(true); }
@@ -196,7 +202,7 @@
     const box = $('errors'); let errors = C.validate(state);
     if (!errors.length) try {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0], st = JSON.parse(JSON.stringify(state));
-      result = { state: st, data: C.generate(st, seed) }; store(RKEY, JSON.stringify({ seed, state: st }));
+      result = { state: st, data: C.generate(st, seed) }; store(RKEY, JSON.stringify({ version: RVER, seed, state: st }));
     } catch (e) { errors = e.message.split('\n'); }
     box.innerHTML = errors.map(e => `<li>${esc(e)}</li>`).join(''); box.hidden = !errors.length;
     if (!errors.length) { notice(''); renderResult(); derived(); $('result').scrollIntoView({ behavior: 'smooth' }); }
@@ -221,4 +227,5 @@
     clearResult(); fill(); save();
   };
   fill(); renderResult();
+  if (outdated) notice('Výpočet se změnil, dříve vygenerovanou knihu proto vygenerujte znovu. Zadání zůstalo.');
 })();
