@@ -11,14 +11,14 @@ const r = C.generate(st, 1);
 test('popisek modelu je v každé tabulce náhledu a tisku', () => {
   for (const h of [O.logHtml(st, r), O.summaryHtml(st, r), O.fuelHtml(st, r)]) {
     const tables = h.match(/<table/g).length;
-    assert.equal(h.match(/modelová kniha jízd pro kontrolu/g).length, tables); assert.equal(h.match(/class="code">GRENKO/g).length, tables);
+    assert.equal(h.match(/modelová kniha jízd pro kontrolu/g).length, tables); assert.equal(h.match(/class="code">KNIJÍZDA/g).length, tables);
     assert.ok(!h.includes('<img')); assert.ok(!h.includes('<s.r.o.'));
   }
 });
 test('popisek modelu je na každém listu XLSX i v záhlaví tisku', () => {
   const out = O.workbook(st, r), text = Buffer.from(out).toString('utf8');
-  assert.equal(text.split(C.LABEL).length - 1, 4 * 3); assert.equal(C.LABEL, 'GRENKO – modelová kniha jízd pro kontrolu');
-  fs.writeFileSync(path.join(os.tmpdir(), 'grenko-test.xlsx'), out);
+  assert.equal(text.split(C.LABEL).length - 1, 4 * 3); assert.equal(C.LABEL, 'KNIJÍZDA – modelová kniha jízd pro kontrolu');
+  fs.writeFileSync(path.join(os.tmpdir(), 'knijizda-test.xlsx'), out);
 });
 test('stav tankování je v náhledu i v XLSX', () => {
   const html = O.fuelHtml(st, r), text = Buffer.from(O.workbook(st, r)).toString('utf8');

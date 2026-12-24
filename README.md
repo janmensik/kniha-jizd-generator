@@ -1,4 +1,4 @@
-# GRENKO – modelová kniha jízd pro kontrolu
+# KNIJÍZDA – Generátor modelové knihy jízd
 
 **Aplikace: https://janmensik.github.io/kniha-jizd-generator/**
 
@@ -6,7 +6,7 @@ Stránka sestaví pro jedno vozidlo **modelovou** knihu jízd ze stavu tachometr
 
 ![Ukázka modelové knihy jízd se smyšlenými údaji](docs/nahled.png)
 
-> Jízdy v modelu jsou dopočtené, ne skutečné. Model nenahrazuje evidenci jízd. Každá tabulka náhledu, každá tištěná stránka i každý list XLSX proto nese popisek „GRENKO – modelová kniha jízd pro kontrolu“. Popisek nejde vypnout a hlídají ho testy.
+> Jízdy v modelu jsou dopočtené, ne skutečné. Model nenahrazuje evidenci jízd. Každá tabulka náhledu, každá tištěná stránka i každý list XLSX proto nese popisek „KNIJÍZDA – modelová kniha jízd pro kontrolu“. Popisek nejde vypnout a hlídají ho testy.
 
 ## Jak na to
 

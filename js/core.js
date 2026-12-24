@@ -7,7 +7,7 @@
 
   // Povinný popisek výstupu. Nemá být volitelný: model obsahuje dopočtené
   // jízdy a bez popisku by šel zaměnit za skutečnou evidenci.
-  const LABEL = 'GRENKO – modelová kniha jízd pro kontrolu';
+  const LABEL = 'KNIJÍZDA – modelová kniha jízd pro kontrolu';
   const TOLERANCE = 0.02;
   const DAY_MS = 86400000;
   const HARD_HOURS = 20; // víc hodin na cestě se do jednoho dne nevejde

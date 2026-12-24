@@ -1,6 +1,7 @@
 (function () {
   'use strict';
   const C = window.Core, O = window.Output, esc = O.esc, $ = id => document.getElementById(id);
+  // Klíče úložiště mají původní název aplikace, aby po přejmenování nezmizela uložená data.
   const KEY = 'grenko.state', RKEY = 'grenko.result', OKEY = 'grenko.orsKey', RVER = 3; // RVER zvýšit, když se změní výpočet
   const FREQ = [[0, 'nejezdí se'], [1, 'výjimečně'], [3, 'občas'], [6, 'často'], [10, 'velmi často']];
   const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
@@ -245,16 +246,16 @@
     box.innerHTML = errors.map(e => `<li>${esc(e)}</li>`).join(''); box.hidden = !errors.length;
     if (!errors.length) { notice(''); renderResult(); derived(); $('result').scrollIntoView({ behavior: 'smooth' }); }
   };
-  const fileName = st => `GRENKO-model-${st.vehicle.plate.replace(/[^\p{L}\p{N}]/gu, '')}-${st.period.from}-${st.period.to}`;
+  const fileName = st => `KNIJIZDA-model-${st.vehicle.plate.replace(/[^\p{L}\p{N}]/gu, '')}-${st.period.from}-${st.period.to}`;
   $('xlsx').onclick = () => download(O.workbook(result.state, result.data), fileName(result.state) + '.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   $('print').onclick = () => { const t = document.title; document.title = fileName(result.state); window.print(); document.title = t; };
 
   /* ---------- záloha ---------- */
-  $('backup').onclick = () => download(JSON.stringify({ app: 'grenko', version: 1, state }, null, 2), `GRENKO-zaloha-${state.vehicle.plate.replace(/[^\p{L}\p{N}]/gu, '') || 'vozidlo'}.json`, 'application/json');
+  $('backup').onclick = () => download(JSON.stringify({ app: 'knijizda', version: 1, state }, null, 2), `KNIJIZDA-zaloha-${state.vehicle.plate.replace(/[^\p{L}\p{N}]/gu, '') || 'vozidlo'}.json`, 'application/json');
   $('restore').addEventListener('change', async e => {
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
     let j; try { j = JSON.parse(await file.text()); } catch (x) { j = null; }
-    if (!j || j.app !== 'grenko' || !j.state) return notice('Soubor není záloha této aplikace.', true);
+    if (!j || !['knijizda', 'grenko'].includes(j.app) || !j.state) return notice('Soubor není záloha této aplikace.', true);
     if (!confirm('Obnovit zálohu? Současné zadání se přepíše.')) return;
     state = normalize(j.state); clearResult(); fill(); save(); notice('Záloha je obnovená.');
   });
