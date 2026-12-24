@@ -33,6 +33,7 @@ small { display:block; color:var(--muted); font-size:12px; }
 details { margin-top:16px; } summary { cursor:pointer; }
 .line { display:grid; grid-template-columns:160px 160px minmax(140px,1fr) auto; gap:10px; align-items:end; margin-bottom:8px; }
 .pair { display:grid; grid-template-columns:minmax(0,1fr) 110px; gap:12px; align-items:center; max-width:560px; margin:8px 0; color:var(--ink); font-size:14px; }
+.fuelkm { margin:8px 0 0; max-width:85ch; }
 .rules { margin:10px 0 14px; padding-left:20px; max-width:85ch; }
 .spec { width:100%; min-width:620px; border-collapse:collapse; font-size:14px; } .spec th,.spec td { text-align:left; vertical-align:top; padding:6px 10px 6px 0; border-bottom:1px solid var(--line); } .spec th { font-size:13px; font-weight:500; color:var(--muted); } .spec td:nth-child(3) { white-space:nowrap; }
 .example { margin:0; padding:10px 12px; overflow-x:auto; background:var(--bg); border:1px solid var(--line); border-radius:4px; font:13px/1.6 Consolas,monospace; }

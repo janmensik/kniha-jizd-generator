@@ -110,3 +110,12 @@ test('formáty CSV slíbené v popisu', () => {
     assert.deepEqual(r.errors, []); assert.equal(r.fuels[0].liters, 48.2);
   }
 });
+
+test('doporučený nájezd podle tankování a spotřeby', () => {
+  const fuels = [{ date: '2024-12-31', liters: 40 }, { date: '2025-01-01', liters: 48.2 }, { date: '2025-12-31', liters: 51 }];
+  const r = C.fuelKm(base({ fuels }));
+  assert.equal(r.count, 2); assert.equal(r.skipped, 1); assert.equal(r.km, 1653);
+  assert.equal(C.fuelKm(base({ fuels, vehicle: { consumption: null } })).km, null);
+  assert.equal(C.fuelKm(base({ fuels, vehicle: { consumption: 0 } })).km, null);
+  assert.equal(C.fuelKm(base({ fuels: fuels.slice(0, 1) })).km, null);
+});

@@ -370,6 +370,13 @@
     return { seed, rows, warnings, months, places, totals: { ...t, trips: tripKm, unexplained, count: [...plan.values()].reduce((s, a) => s + a.length, 0), days: days.length, usedDays: days.length - empty }, fuel: checkFuels(state, rows, inPeriod) };
   }
 
+  // Nájezd, který odpovídá natankovaným litrům v období a zadané průměrné spotřebě.
+  function fuelKm(state) {
+    const p = state.period, used = state.fuels.filter(f => f.date >= p.from && f.date <= p.to), avg = state.vehicle.consumption;
+    const liters = used.reduce((s, f) => s + f.liters, 0);
+    return { count: used.length, skipped: state.fuels.length - used.length, liters, km: used.length && avg > 0 ? Math.round(liters / avg * 100) : null };
+  }
+
   /* ---------- kontrola tankování ---------- */
   function checkFuels(state, rows, fuels) {
     const v = state.vehicle, total = targets(state).total, skipped = state.fuels.length - fuels.length;
@@ -404,5 +411,5 @@
     return res;
   }
 
-  return { LABEL, TOLERANCE, toMs, addDays, isIso, weekday, fmtDate, fmtTime, parseTime, isHoliday, parseNumber, parseOdo, parseDate, norm, parseCsv, FUEL_FIELDS, FUEL_SAMPLE, guessMapping, readFuels, pairKey, pairOf, targets, eligibleDays, validate, generate, placeMatches };
+  return { LABEL, TOLERANCE, toMs, addDays, isIso, weekday, fmtDate, fmtTime, parseTime, isHoliday, parseNumber, parseOdo, parseDate, norm, parseCsv, FUEL_FIELDS, FUEL_SAMPLE, guessMapping, readFuels, pairKey, pairOf, targets, eligibleDays, validate, generate, placeMatches, fuelKm };
 });

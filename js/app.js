@@ -55,7 +55,20 @@
     if (p.odoStart != null && p.odoEnd > p.odoStart) { const t = C.targets(state); $('targetInfo').textContent = `Nájezd ${O.num(t.total)} km, z toho služební ${O.num(t.business)} km a soukromé ${O.num(t.priv)} km.`; } else $('targetInfo').textContent = '';
     $('fuelInfo').textContent = state.fuels.length ? `Načteno ${state.fuels.length} tankování, celkem ${O.num(state.fuels.reduce((s, f) => s + f.liters, 0), 2)} l.` : 'Zatím není načtené žádné tankování.';
     $('fuelClear').hidden = !state.fuels.length;
+    $('fuelKm').hidden = !state.fuels.length; $('fuelKm').innerHTML = state.fuels.length ? fuelKmHtml() : '';
     $('stale').hidden = !result || JSON.stringify(result.state) === JSON.stringify(state);
+  }
+  function fuelKmHtml() {
+    const p = state.period, f = C.fuelKm(state);
+    if (!f.count) return 'Doporučený nájezd nejde spočítat, žádné tankování nespadá do zvoleného období.';
+    if (f.km == null) return 'Pro doporučený nájezd vyplňte u vozidla spotřebu (l/100 km).';
+    let s = `<strong>Doporučený nájezd: ${O.num(f.km)} km.</strong> Odpovídá ${O.num(f.liters, 2)} l natankovaným v období při spotřebě ${show(state.vehicle.consumption)} l/100 km.`;
+    if (f.skipped) s += ` Tankování mimo období (${f.skipped}) se nepočítají.`;
+    if (p.odoStart != null && p.odoEnd > p.odoStart) {
+      const total = C.targets(state).total, diff = total - f.km;
+      s += diff ? ` Zadaný nájezd podle tachometru je ${O.num(total)} km, tedy o ${O.num(Math.abs(diff))} km ${diff > 0 ? 'vyšší' : 'nižší'}.` : ' Zadaný nájezd podle tachometru je stejný.';
+    } else if (p.odoStart != null) s += ` Tachometr na konci by byl ${O.num(p.odoStart + f.km)} km.`;
+    return s;
   }
   function download(data, name, type) {
     const a = document.createElement('a'), url = URL.createObjectURL(new Blob([data], { type }));

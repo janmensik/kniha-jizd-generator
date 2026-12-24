@@ -24,6 +24,8 @@ Km lze zadat ručně, nebo dohledat přes [openrouteservice](https://openroutese
 
 Středník, UTF-8 (čte i Windows-1250), desetinná čárka. Povinné jsou `datum`, `litry` a `misto`, popis všech sloupců je na stránce v části Tankování, vzor v `ukazky/tankovani.csv`. Jinak pojmenované sloupce se přiřadí při nahrání.
 
+Po nahrání stránka ukáže doporučený nájezd: litry natankované v období / spotřeba vozidla × 100. Zadaný tachometr nemění.
+
 ## Data
 
 Vše zůstává v local storage prohlížeče. Zálohu do JSON uložíte tlačítkem v záhlaví, klíč openrouteservice v ní není.
