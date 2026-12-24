@@ -145,14 +145,17 @@
     const priv = p.privateMode === 'pct' ? Math.round(total * (p.privateValue || 0) / 100) : Math.round(p.privateValue || 0);
     return { total, priv, business: total - priv };
   }
+  // Proč se podle nastavení ten den nejezdí, prázdný text znamená běžný den jízd.
+  function dayBlock(state, iso) {
+    const d = state.days;
+    if (d.exclusions.some(x => x.from && x.from <= iso && iso <= (x.to || x.from))) return 'výluka';
+    if (!d.holidays && isHoliday(iso)) return 'státní svátek';
+    return d.weekdays[weekday(iso)] ? '' : ['pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota', 'neděle'][weekday(iso)];
+  }
+  // V den tankování auto prokazatelně jelo, proto se počítá i mimo nastavené dny.
   function eligibleDays(state) {
-    const out = [], d = state.days;
-    for (let iso = state.period.from; iso <= state.period.to; iso = addDays(iso, 1)) {
-      if (!d.weekdays[weekday(iso)]) continue;
-      if (!d.holidays && isHoliday(iso)) continue;
-      if (d.exclusions.some(x => x.from && x.from <= iso && iso <= (x.to || x.from))) continue;
-      out.push(iso);
-    }
+    const out = [], fueled = new Set(state.fuels.map(f => f.date));
+    for (let iso = state.period.from; iso <= state.period.to; iso = addDays(iso, 1)) if (fueled.has(iso) || !dayBlock(state, iso)) out.push(iso);
     return out;
   }
   function validate(state) {
@@ -269,41 +272,44 @@
     return { plan, dropped };
   }
 
+  // Obec z názvu nebo adresy: část mezi čárkami bez čísel, tedy "Ulice 1, 110 00 Praha 5" dá i "praha".
+  const segments = v => String(v || '').split(/[,;()]| [-–] /).map(x => norm(x.replace(/\d+/g, ' '))).filter(x => x.length >= 3 && !['cesko', 'ceska republika', 'czechia'].includes(x));
   const placeMatches = (fuelPlace, x) => {
     const f = norm(fuelPlace); if (!f) return false;
     const has = (a, b) => b.length >= 3 && (` ${a} `).includes(` ${b} `);
-    return [x.name, x.address].some(v => { const n = norm(v); return n && (has(n, f) || has(f, n)); });
+    return [x.name, x.address].some(v => { const n = norm(v); return n && (has(n, f) || has(f, n) || segments(v).some(p => has(f, p))); });
   };
+  // Lokality, ke kterým stanice patří: podle názvu obce a podle ručního přiřazení stanic po trase.
+  function stationOf(state, fuelPlace) {
+    const key = norm(fuelPlace), st = state.stations || {}, manual = Object.hasOwn(st, key) ? st[key] : [];
+    const auto = state.places.filter(p => p.weight > 0 && placeMatches(fuelPlace, p)).map(p => p.id), autoHome = placeMatches(fuelPlace, state.home);
+    const ids = state.places.filter(p => p.weight > 0 && (auto.includes(p.id) || manual.includes(p.id))).map(p => p.id);
+    return { key, auto, autoHome, manual, ids, home: autoHome || manual.includes('home') };
+  }
   // Tankování jízdy nepřidává, jen přesune vhodnou cestu na den tankování.
-  function alignFuels(plan, fuels, places) {
-    const visits = (t, ids) => t.stops.some(s => ids.includes(s.id));
+  function alignFuels(plan, fuels, state) {
+    const { everyDay, maxTrips } = state.days, dates = new Set(fuels.map(f => f.date));
     const dayMin = a => a.reduce((s, t) => s + t.min + 30, 0) / 60;
-    for (const f of fuels) {
-      const today = plan.get(f.date); if (!today) continue;
-      const ids = places.filter(p => placeMatches(f.place, p)).map(p => p.id);
-      if (!today.length) { // v den tankování auto jelo, přesune se sem nejbližší cesta
-        let from = null;
-        for (const [d, ts] of plan) for (const t of ts) {
-          if (t.pinned) continue;
-          const score = Math.abs(toMs(d) - toMs(f.date)) / DAY_MS + (ids.length && !visits(t, ids) ? 1000 : 0);
-          if (!from || score < from.score) from = { ts, t, score };
-        }
-        if (from) { from.ts.splice(from.ts.indexOf(from.t), 1); from.t.pinned = true; today.push(from.t); }
-        continue;
-      }
-      if (!ids.length) continue;
-      const hit = today.find(t => visits(t, ids)); if (hit) { hit.pinned = true; continue; }
-      const j = today.findIndex(t => !t.pinned); if (j < 0) continue;
-      let best = null;
+    // U hlavní adresy vyhoví kterákoli cesta. Tankování vázaná na lokalitu mají přednost, aby jim cesty nezabrala ostatní.
+    const jobs = fuels.map(f => { const m = stationOf(state, f.place); return { date: f.date, ids: m.home ? [] : m.ids }; }).sort((a, b) => (a.ids.length || 1e6) - (b.ids.length || 1e6));
+    for (const { date, ids } of jobs) {
+      const today = plan.get(date); if (!today) continue;
+      const fits = t => !ids.length || t.stops.some(s => ids.includes(s.id));
+      const hit = today.find(t => fits(t) && t.pinned) || today.find(fits); if (hit) { hit.pinned = true; continue; }
+      const j = today.findIndex(t => !t.pinned); let best = null;
+      if (j < 0 && today.length && today.length >= maxTrips) continue;
       for (const [d, ts] of plan) {
-        if (d === f.date) continue;
-        const i = ts.findIndex(t => !t.pinned && visits(t, ids)); if (i < 0) continue;
-        const dist = Math.abs(toMs(d) - toMs(f.date));
-        if (best && dist >= best.dist) continue;
-        const na = today.slice(), nb = ts.slice(); na[j] = ts[i]; nb[i] = today[j];
-        if (dayMin(na) <= HARD_HOURS && dayMin(nb) <= HARD_HOURS) best = { dist, d, i };
+        if (d === date) continue;
+        ts.forEach((t, i) => {
+          if (t.pinned || (today.length && !fits(t))) return;
+          const score = Math.abs(toMs(d) - toMs(date)) / DAY_MS + (fits(t) ? 0 : 1e6) + (dates.has(d) ? 1e3 : 0) + (j < 0 && everyDay && ts.length === 1 ? 1e5 : 0);
+          if (best && score >= best.score) return;
+          const na = today.slice(), nb = ts.slice(); if (j < 0) { na.push(t); nb.splice(i, 1); } else { na[j] = t; nb[i] = today[j]; }
+          if ((na.length > 1 && dayMin(na) > HARD_HOURS) || (nb.length > 1 && dayMin(nb) > HARD_HOURS)) return;
+          best = { score, d, na, nb, t };
+        });
       }
-      if (best) { const other = plan.get(best.d), t = other[best.i]; other[best.i] = today[j]; today[j] = t; t.pinned = true; }
+      if (best) { best.t.pinned = true; plan.set(date, best.na); plan.set(best.d, best.nb); }
     }
   }
 
@@ -327,7 +333,7 @@
     const { plan, dropped } = assignDays(picked, days, d.maxTrips, rnd);
     if (dropped.length) warnings.push(`${dropped.length} cest se nevešlo do dostupných dnů a zůstalo v nevysvětlených km.`);
     const inPeriod = state.fuels.filter(f => f.date >= state.period.from && f.date <= state.period.to);
-    alignFuels(plan, inPeriod, state.places);
+    alignFuels(plan, inPeriod, state);
     const empty = days.filter(x => !plan.get(x).length).length;
     if (d.everyDay && empty) warnings.push(`Vozidlo má jezdit každý povolený den, ale na ${empty} dnů nezbyly kilometry nebo čas.`);
 
@@ -389,9 +395,11 @@
       if (v.tank > 0 && f.liters > v.tank) issues.push(`natankováno víc, než je objem nádrže (${v.tank} l)`);
       if (!day.length) issues.push('v modelu se ten den nejede');
       else {
-        const near = placeMatches(f.place, state.home) || state.places.some(p => day.some(r => r.placeId === p.id) && placeMatches(f.place, p));
-        if (!near) issues.push('místo neodpovídá jízdám toho dne v modelu');
+        const m = stationOf(state, f.place);
+        if (!m.home && !m.ids.length) issues.push('místo tankování není přiřazené k žádné lokalitě');
+        else if (!m.home && !day.some(r => m.ids.includes(r.placeId))) issues.push(`v modelu na ten den nezbyla cesta na: ${state.places.filter(p => m.ids.includes(p.id)).map(p => p.name).join(', ')}`);
       }
+      const block = dayBlock(state, f.date); if (block) issues.push(`den mimo nastavené dny jízd (${block})`);
       if (f.odo != null) {
         if (f.odo < state.period.odoStart || f.odo > state.period.odoEnd) issues.push('tachometr je mimo zadaný rozsah');
         else {
@@ -411,5 +419,5 @@
     return res;
   }
 
-  return { LABEL, TOLERANCE, toMs, addDays, isIso, weekday, fmtDate, fmtTime, parseTime, isHoliday, parseNumber, parseOdo, parseDate, norm, parseCsv, FUEL_FIELDS, FUEL_SAMPLE, guessMapping, readFuels, pairKey, pairOf, targets, eligibleDays, validate, generate, placeMatches, fuelKm };
+  return { LABEL, TOLERANCE, toMs, addDays, isIso, weekday, fmtDate, fmtTime, parseTime, isHoliday, parseNumber, parseOdo, parseDate, norm, parseCsv, FUEL_FIELDS, FUEL_SAMPLE, guessMapping, readFuels, pairKey, pairOf, targets, eligibleDays, validate, generate, placeMatches, stationOf, dayBlock, fuelKm };
 });

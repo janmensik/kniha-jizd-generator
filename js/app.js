@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const C = window.Core, O = window.Output, esc = O.esc, $ = id => document.getElementById(id);
-  const KEY = 'grenko.state', RKEY = 'grenko.result', OKEY = 'grenko.orsKey', RVER = 2; // RVER zvýšit, když se změní výpočet
+  const KEY = 'grenko.state', RKEY = 'grenko.result', OKEY = 'grenko.orsKey', RVER = 3; // RVER zvýšit, když se změní výpočet
   const FREQ = [[0, 'nejezdí se'], [1, 'výjimečně'], [3, 'občas'], [6, 'často'], [10, 'velmi často']];
   const DAYS = ['Po', 'Út', 'St', 'Čt', 'Pá', 'So', 'Ne'];
   const uid = () => 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
@@ -13,7 +13,7 @@
       vehicle: { company: '', ico: '', plate: '', make: '', fuel: 'nafta', driver: '', consumption: null, tank: null },
       period: { from: `${y}-01-01`, to: `${y}-12-31`, odoStart: null, odoEnd: null, privateMode: 'km', privateValue: 0 },
       days: { weekdays: [true, true, true, true, true, false, false], everyDay: false, holidays: false, exclusions: [], maxTrips: 2, earliest: '07:00', latest: '09:00', speed: 60, chainPct: 10 },
-      home: { name: '', address: '', geo: null }, places: [newPlace()], pairs: {}, fuels: []
+      home: { name: '', address: '', geo: null }, places: [newPlace()], pairs: {}, stations: {}, fuels: []
     };
   }
   // Starší data mají jednu délku zastávky, která se losovala s odchylkou 20 %.
@@ -37,6 +37,8 @@
     const h = obj(raw.home); d.home = { name: str(h.name), address: str(h.address), geo: geo(h.geo) };
     d.places = arr(raw.places).map(obj).map(p => ({ id: str(p.id) || uid(), name: str(p.name), address: str(p.address), km: num(p.km), min: num(p.min), auto: !!p.auto, geo: geo(p.geo), weight: Math.max(0, num(p.weight) || 0), ...stayRange(p, num), reasons: arr(p.reasons).map(str) }));
     for (const k in obj(raw.pairs)) { const p = obj(raw.pairs[k]); if (num(p.km) > 0) d.pairs[k] = { km: p.km, min: num(p.min), auto: !!p.auto }; }
+    const ids = new Set(['home', ...d.places.map(x => x.id)]);
+    for (const [k, v] of Object.entries(obj(raw.stations))) { const list = [...new Set(arr(v))].filter(x => ids.has(x)); if (C.norm(k) && list.length) d.stations[C.norm(k)] = list; }
     d.fuels = arr(raw.fuels).map(obj).filter(f => C.isIso(f.date) && num(f.liters) > 0).map(f => ({ date: f.date, time: str(f.time), fuel: str(f.fuel), liters: f.liters, price: num(f.price), place: str(f.place), odo: num(f.odo), doc: str(f.doc) }));
     return d;
   }
@@ -56,6 +58,7 @@
     $('fuelInfo').textContent = state.fuels.length ? `Načteno ${state.fuels.length} tankování, celkem ${O.num(state.fuels.reduce((s, f) => s + f.liters, 0), 2)} l.` : 'Zatím není načtené žádné tankování.';
     $('fuelClear').hidden = !state.fuels.length;
     $('fuelKm').hidden = !state.fuels.length; $('fuelKm').innerHTML = state.fuels.length ? fuelKmHtml() : '';
+    renderStations();
     $('stale').hidden = !result || JSON.stringify(result.state) === JSON.stringify(state);
   }
   function fuelKmHtml() {
@@ -132,6 +135,7 @@
     if (e.target.dataset.del === undefined) return;
     const [p] = state.places.splice(+e.target.closest('tr').dataset.i, 1);
     for (const k in state.pairs) if (k.split('|').includes(p.id)) delete state.pairs[k];
+    for (const k in state.stations) { state.stations[k] = state.stations[k].filter(x => x !== p.id); if (!state.stations[k].length) delete state.stations[k]; }
     renderPlaces(); renderPairs(); save();
   });
   $('addPlace').onclick = () => { state.places.push(newPlace()); renderPlaces(); renderPairs(); save(); $('places').tBodies[0].lastElementChild.querySelector('input').focus(); };
@@ -203,6 +207,26 @@
   $('fuelExample').textContent = C.FUEL_SAMPLE;
   $('fuelSample').onclick = () => download('\uFEFF' + C.FUEL_SAMPLE, 'vzor-tankovani.csv', 'text/csv');
   $('fuelClear').onclick = () => { if (confirm('Odebrat načtené tankování?')) { state.fuels = []; save(); } };
+
+  // Stanice po trase leží mimo obce lokalit, proto je k nim jde přiřadit ručně.
+  function renderStations() {
+    const box = $('stations'), seen = new Map(), nameOf = id => id === 'home' ? 'hlavní adresa' : (state.places.find(p => p.id === id) || {}).name || 'bez názvu';
+    for (const f of state.fuels) { const k = C.norm(f.place); if (!k) continue; const x = seen.get(k) || { place: f.place, n: 0, m: C.stationOf(state, f.place) }; x.n++; seen.set(k, x); }
+    const list = [...seen.values()].map(x => ({ ...x, open: !x.m.home && !x.m.ids.length })).sort((a, b) => b.open - a.open || b.n - a.n || a.place.localeCompare(b.place, 'cs'));
+    box.hidden = !list.length; if (!list.length) { $('stationRows').innerHTML = ''; return; }
+    const open = list.filter(x => x.open).length;
+    $('stationInfo').textContent = open ? `Bez přiřazení: ${open} z ${list.length} stanic.` : 'Všechny stanice jsou přiřazené.';
+    $('stationRows').innerHTML = list.map(({ place, n, m }) => {
+      const auto = [...(m.autoHome ? ['home'] : []), ...m.auto], free = [['home', 'hlavní adresa (kterákoli cesta)'], ...state.places.filter(p => p.weight > 0 && p.name.trim()).map(p => [p.id, p.name])].filter(([id]) => !auto.includes(id) && !m.manual.includes(id));
+      return `<tr data-key="${esc(m.key)}"><td>${esc(place)}</td><td>${n}×</td><td>${auto.map(id => `<span class="chip">${esc(nameOf(id))} <small>podle názvu</small></span>`).join('')}${m.manual.filter(id => !auto.includes(id)).map(id => `<span class="chip">${esc(nameOf(id))} <button type="button" data-unlink="${esc(id)}" aria-label="Zrušit přiřazení ${esc(nameOf(id))}">×</button></span>`).join('')}${free.length ? `<select aria-label="Přiřadit stanici ${esc(place)}"><option value="">přiřadit…</option>${free.map(([id, t]) => `<option value="${esc(id)}">${esc(t)}</option>`).join('')}</select>` : ''}</td></tr>`;
+    }).join('');
+  }
+  function linkStation(key, change) {
+    const list = change(Object.hasOwn(state.stations, key) ? state.stations[key] : []); if (list.length) state.stations[key] = list; else delete state.stations[key];
+    save(); const tr = [...$('stationRows').rows].find(r => r.dataset.key === key), s = tr && tr.querySelector('select'); if (s) s.focus();
+  }
+  $('stationRows').addEventListener('change', e => { const id = e.target.value; if (id) linkStation(e.target.closest('tr').dataset.key, l => [...l, id]); });
+  $('stationRows').addEventListener('click', e => { const id = e.target.dataset.unlink; if (id) linkStation(e.target.closest('tr').dataset.key, l => l.filter(x => x !== id)); });
 
   /* ---------- výsledek ---------- */
   function renderResult() {

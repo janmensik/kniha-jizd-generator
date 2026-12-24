@@ -26,6 +26,8 @@ Středník, UTF-8 (čte i Windows-1250), desetinná čárka. Povinné jsou `datu
 
 Po nahrání stránka ukáže doporučený nájezd: litry natankované v období / spotřeba vozidla × 100. Zadaný tachometr nemění.
 
+V den tankování se v modelu vždy hledá cesta, i když je to svátek, víkend nebo výluka. Takový den tabulka tankování označí. Stanice se s lokalitou spojí podle obce, stanici po trase přiřadíte v části Tankování ručně, i k více lokalitám. Cesty se kvůli tankování jen přesouvají, počet cest ani km se tím nemění.
+
 ## Data
 
 Vše zůstává v local storage prohlížeče. Zálohu do JSON uložíte tlačítkem v záhlaví, klíč openrouteservice v ní není.

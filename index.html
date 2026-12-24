@@ -88,6 +88,14 @@
     <div id="fuelMap"></div>
     <p id="fuelInfo" class="hint"></p>
     <p id="fuelKm" class="fuelkm" role="status" hidden></p>
+    <div id="stations" hidden>
+      <h3>Čerpací stanice a cesty</h3>
+      <p class="hint">Stanici po trase přiřaďte k lokalitám, na které se přes ni jezdí. Cesta na některou z nich se pak přesune na den tankování. Stanice v obci lokality nebo hlavní adresy se přiřadí samy. <strong id="stationInfo"></strong></p>
+      <div class="scroll"><table class="spec">
+        <thead><tr><th>Stanice</th><th>Tankování</th><th>Jezdí se přes ni na</th></tr></thead>
+        <tbody id="stationRows"></tbody>
+      </table></div>
+    </div>
     <details open>
       <summary>Jak má CSV vypadat</summary>
       <ul class="rules">
@@ -102,7 +110,7 @@
         <tbody>
         <tr><td><code>datum</code></td><td>ano</td><td>15.01.2026</td><td>Den, měsíc, rok. Projde i 15.1.2026, 15/01/2026 nebo 2026-01-15.</td></tr>
         <tr><td><code>litry</code></td><td>ano</td><td>48,20</td><td>Natankované množství, větší než nula.</td></tr>
-        <tr><td><code>misto</code></td><td>ano</td><td>Kladno</td><td>Obec nebo stanice. Aby se tankování spojilo s jízdou, musí se název shodovat s názvem nebo částí adresy lokality. Na velikosti písmen a diakritice nezáleží.</td></tr>
+        <tr><td><code>misto</code></td><td>ano</td><td>Kladno</td><td>Obec nebo stanice s obcí. Podle obce se tankování spojí s lokalitou, na velikosti písmen a diakritice nezáleží. Stanice po trase přiřadíte k lokalitám po nahrání.</td></tr>
         <tr><td><code>cas</code></td><td>ne</td><td>07:42</td><td>Hodiny a minuty.</td></tr>
         <tr><td><code>rz</code></td><td>ne</td><td>1AB2345</td><td>Řádky s jinou RZ, než má zadané vozidlo, se přeskočí. Řádky bez RZ se načtou.</td></tr>
         <tr><td><code>palivo</code></td><td>ne</td><td>nafta</td><td>Libovolný text.</td></tr>
