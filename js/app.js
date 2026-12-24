@@ -187,7 +187,8 @@
       notice(msg.join(' '), r.errors.length > 0 || !r.fuels.length); save();
     };
   });
-  $('fuelSample').onclick = () => download('\uFEFFdatum;cas;rz;palivo;litry;cena_celkem;misto;tachometr;doklad\r\n15.01.2026;07:42;1AB2345;nafta;48,20;1735,00;Kladno;125430;FP26-0012\r\n', 'vzor-tankovani.csv', 'text/csv');
+  $('fuelExample').textContent = C.FUEL_SAMPLE;
+  $('fuelSample').onclick = () => download('\uFEFF' + C.FUEL_SAMPLE, 'vzor-tankovani.csv', 'text/csv');
   $('fuelClear').onclick = () => { if (confirm('Odebrat načtené tankování?')) { state.fuels = []; save(); } };
 
   /* ---------- výsledek ---------- */

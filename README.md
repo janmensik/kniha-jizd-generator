@@ -22,7 +22,7 @@ Km lze zadat ručně, nebo dohledat přes [openrouteservice](https://openroutese
 
 ## CSV s tankováním
 
-Středník, UTF-8 (čte i Windows-1250), desetinná čárka. Povinné jsou `datum`, `litry` a `misto`, vzor je v `ukazky/tankovani.csv`. Jinak pojmenované sloupce se přiřadí při nahrání.
+Středník, UTF-8 (čte i Windows-1250), desetinná čárka. Povinné jsou `datum`, `litry` a `misto`, popis všech sloupců je na stránce v části Tankování, vzor v `ukazky/tankovani.csv`. Jinak pojmenované sloupce se přiřadí při nahrání.
 
 ## Data
 

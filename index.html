@@ -83,10 +83,37 @@
 
   <section>
     <h2>Tankování</h2>
-    <p class="hint">Nepovinné. CSV s datem, litry a místem, volitelně čas, RZ, palivo, cena, tachometr a doklad.</p>
+    <p class="hint">Nepovinné. Nahrajte tabulku tankování ve formátu CSV, třeba výpis z tankovacích karet. Stačí datum, litry a místo.</p>
     <div class="actions"><label class="button">Nahrát CSV<input type="file" id="fuelFile" accept=".csv,text/csv,text/plain"></label><button type="button" id="fuelSample">Stáhnout vzor CSV</button><button type="button" id="fuelClear">Odebrat tankování</button></div>
     <div id="fuelMap"></div>
     <p id="fuelInfo" class="hint"></p>
+    <details open>
+      <summary>Jak má CSV vypadat</summary>
+      <ul class="rules">
+        <li>První řádek obsahuje názvy sloupců, každý další řádek je jedno tankování.</li>
+        <li>Sloupce oddělte středníkem. Projde i tabulátor, nebo čárka, pokud jsou čísla s desetinnou tečkou.</li>
+        <li>Na pořadí sloupců nezáleží. Jinak pojmenované sloupce přiřadíte po nahrání souboru.</li>
+        <li>Nepovinný sloupec můžete vynechat nebo v něm nechat prázdná pole.</li>
+        <li>Z Excelu soubor uložte přes Uložit jako, typ CSV UTF-8.</li>
+      </ul>
+      <div class="scroll"><table class="spec">
+        <thead><tr><th>Sloupec</th><th>Povinný</th><th>Příklad</th><th>Co obsahuje</th></tr></thead>
+        <tbody>
+        <tr><td><code>datum</code></td><td>ano</td><td>15.01.2026</td><td>Den, měsíc, rok. Projde i 15.1.2026, 15/01/2026 nebo 2026-01-15.</td></tr>
+        <tr><td><code>litry</code></td><td>ano</td><td>48,20</td><td>Natankované množství, větší než nula.</td></tr>
+        <tr><td><code>misto</code></td><td>ano</td><td>Kladno</td><td>Obec nebo stanice. Aby se tankování spojilo s jízdou, musí se název shodovat s názvem nebo částí adresy lokality. Na velikosti písmen a diakritice nezáleží.</td></tr>
+        <tr><td><code>cas</code></td><td>ne</td><td>07:42</td><td>Hodiny a minuty.</td></tr>
+        <tr><td><code>rz</code></td><td>ne</td><td>1AB2345</td><td>Řádky s jinou RZ, než má zadané vozidlo, se přeskočí. Řádky bez RZ se načtou.</td></tr>
+        <tr><td><code>palivo</code></td><td>ne</td><td>nafta</td><td>Libovolný text.</td></tr>
+        <tr><td><code>cena_celkem</code></td><td>ne</td><td>1735,00</td><td>Cena za celé tankování v Kč, ne za litr.</td></tr>
+        <tr><td><code>tachometr</code></td><td>ne</td><td>101050</td><td>Stav v km při tankování. Porovná se s modelovou knihou.</td></tr>
+        <tr><td><code>doklad</code></td><td>ne</td><td>FP26-0012</td><td>Číslo účtenky nebo faktury.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Ukázka souboru</h3>
+      <pre id="fuelExample" class="example" tabindex="0" aria-label="Ukázka CSV s tankováním"></pre>
+      <p class="hint">Stejný obsah má soubor z tlačítka Stáhnout vzor CSV. Ukázkovou RZ 1AB2345 přepište na RZ svého vozidla, jinak se řádky přeskočí.</p>
+    </details>
   </section>
 
   <div class="run"><button type="button" class="primary" id="generate">Vygenerovat knihu jízd</button></div>

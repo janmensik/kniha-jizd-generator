@@ -93,6 +93,13 @@
     tachometr: ['tachometr', 'stav tachometru', 'km', 'stav km'],
     doklad: ['doklad', 'cislo dokladu', 'uctenka', 'faktura']
   };
+  // Jediný zdroj ukázky: zobrazuje ji stránka, stahuje tlačítko a test hlídá shodu s ukazky/tankovani.csv.
+  const FUEL_SAMPLE = [
+    'datum;cas;rz;palivo;litry;cena_celkem;misto;tachometr;doklad',
+    '15.01.2026;07:42;1AB2345;nafta;48,20;1735,00;Kladno;101050;FP26-0012',
+    '12.02.2026;16:05;1AB2345;nafta;51,00;1836,00;Brno;;FP26-0044',
+    '03.03.2026;;;;39,75;;Plzeň;;'
+  ].join('\r\n') + '\r\n';
   function guessMapping(header) {
     const h = header.map(norm), map = {};
     for (const f in FUEL_FIELDS) {
@@ -397,5 +404,5 @@
     return res;
   }
 
-  return { LABEL, TOLERANCE, toMs, addDays, isIso, weekday, fmtDate, fmtTime, parseTime, isHoliday, parseNumber, parseOdo, parseDate, norm, parseCsv, FUEL_FIELDS, guessMapping, readFuels, pairKey, pairOf, targets, eligibleDays, validate, generate, placeMatches };
+  return { LABEL, TOLERANCE, toMs, addDays, isIso, weekday, fmtDate, fmtTime, parseTime, isHoliday, parseNumber, parseOdo, parseDate, norm, parseCsv, FUEL_FIELDS, FUEL_SAMPLE, guessMapping, readFuels, pairKey, pairOf, targets, eligibleDays, validate, generate, placeMatches };
 });

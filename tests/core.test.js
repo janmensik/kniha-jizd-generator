@@ -93,3 +93,20 @@ test('chybné rozmezí zastávky', () => {
   for (const x of [{ stayMin: 60, stayMax: 30 }, { stayMin: null, stayMax: 30 }, { stayMin: 60, stayMax: 1300 }]) { const s = base(); Object.assign(s.places[0], x); assert.equal(C.validate(s).length, 1); }
 });
 test('validace', () => { const s = base(); s.places[0].km = null; s.vehicle.plate = ''; assert.equal(C.validate(s).length, 2); assert.throws(() => C.generate(s, 1)); });
+
+test('ukázka CSV se načte celá a shoduje se se souborem v ukazky', () => {
+  const file = require('node:fs').readFileSync(require('node:path').join(__dirname, '../ukazky/tankovani.csv'), 'utf8');
+  const lines = s => s.replace(/^\uFEFF/, '').trim().split(/\r?\n/);
+  assert.deepEqual(lines(file), lines(C.FUEL_SAMPLE));
+  const csv = C.parseCsv(C.FUEL_SAMPLE), r = C.readFuels(csv, C.guessMapping(csv.header), '1AB 2345');
+  assert.deepEqual(r.errors, []); assert.equal(r.otherPlate, 0);
+  assert.deepEqual(r.fuels.map(f => [f.date, f.liters, f.place, f.odo]), [['2026-01-15', 48.2, 'Kladno', 101050], ['2026-02-12', 51, 'Brno', null], ['2026-03-03', 39.75, 'Plzeň', null]]);
+});
+
+test('formáty CSV slíbené v popisu', () => {
+  for (const d of ['15.01.2026', '15.1.2026', '15/01/2026', '2026-01-15']) assert.equal(C.parseDate(d), '2026-01-15');
+  for (const text of ['misto\tlitry\tdatum\nKladno\t48,2\t15.1.2026', 'misto,litry,datum\nKladno,48.2,2026-01-15']) {
+    const csv = C.parseCsv(text), r = C.readFuels(csv, C.guessMapping(csv.header), '1AB2345');
+    assert.deepEqual(r.errors, []); assert.equal(r.fuels[0].liters, 48.2);
+  }
+});
