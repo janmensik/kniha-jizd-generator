@@ -46,7 +46,7 @@ details { margin-top:16px; } summary { cursor:pointer; }
 .log { width:100%; min-width:940px; border-collapse:collapse; background:#fff; font-size:13px; line-height:1.35; margin-bottom:26px; font-variant-numeric:tabular-nums; } .log.half { min-width:560px; }
 .log th,.log td { border:1px solid #9aa5a0; padding:4px 7px; text-align:left; vertical-align:top; } .log th { background:#e4e9e6; font-weight:600; }
 .log .label th { background:#fff; text-align:center; font-size:19px; padding:9px; } .log .label .what { font-weight:600; } .log .info td { padding:7px; } .log .info span { margin-right:20px; display:inline-block; }
-.log .n { text-align:right; white-space:nowrap; } .log .sum td { background:#eef2ef; font-weight:600; } .log .aggregate td { font-style:italic; } .log .issue td:last-child { color:var(--warn); font-weight:600; }
+.log .n { text-align:right; white-space:nowrap; } .log .sum td { background:#eef2ef; font-weight:600; } .log .aggregate td { font-style:italic; } .log .status { white-space:nowrap; font-weight:600; } .fuel-ok .status { color:var(--accent); } .fuel-note .status { color:var(--warn); } .fuel-problem .status { background:#fdeaea; color:var(--bad); } .fuel-outside td { color:var(--muted); }
 @media (max-width:640px) { main,#result,.top { padding-left:14px; padding-right:14px; } .lookup,.line { grid-template-columns:1fr; } }
 @media print {
   @page { size:A4 landscape; margin:9mm; }

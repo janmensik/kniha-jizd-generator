@@ -373,7 +373,7 @@
     rows.forEach(r => { const m = months[r.date.slice(0, 7)] || (months[r.date.slice(0, 7)] = { business: 0, private: 0, unexplained: 0 }); m[{ 'služební': 'business', 'soukromá': 'private', 'nevysvětlené': 'unexplained' }[r.kind]] += r.km; });
     const W = state.places.reduce((s, p) => s + (p.weight > 0 ? p.weight : 0), 0), visitsAll = rows.filter(r => r.placeId).length;
     const places = state.places.filter(p => p.weight > 0).map(p => { const v = rows.filter(r => r.placeId === p.id).length; return { name: p.name, visits: v, share: visitsAll ? v / visitsAll : 0, wanted: p.weight / W }; });
-    return { seed, rows, warnings, months, places, totals: { ...t, trips: tripKm, unexplained, count: [...plan.values()].reduce((s, a) => s + a.length, 0), days: days.length, usedDays: days.length - empty }, fuel: checkFuels(state, rows, inPeriod) };
+    return { seed, rows, warnings, months, places, totals: { ...t, trips: tripKm, unexplained, count: [...plan.values()].reduce((s, a) => s + a.length, 0), days: days.length, usedDays: days.length - empty }, fuel: checkFuels(state, rows) };
   }
 
   // Nájezd, který odpovídá natankovaným litrům v období a zadané průměrné spotřebě.
@@ -384,33 +384,41 @@
   }
 
   /* ---------- kontrola tankování ---------- */
-  function checkFuels(state, rows, fuels) {
-    const v = state.vehicle, total = targets(state).total, skipped = state.fuels.length - fuels.length;
-    const res = { items: [], liters: 0, price: 0, consumption: null, notes: [] };
-    if (skipped) res.notes.push(`${skipped} tankování je mimo zvolené období, do kontroly nevstupuje.`);
-    if (!fuels.length) return res;
+  // Vrací všechna načtená tankování. Stav: problém = nesedí s modelem, poznámka = stojí za pozornost nebo doplnění.
+  const FUEL_STATUS = { ok: 'v pořádku', note: 'poznámka', problem: 'problém', outside: 'mimo období' };
+  function checkFuels(state, rows) {
+    const v = state.vehicle, p = state.period, total = targets(state).total, nameOf = ids => [...new Set(ids)].map(id => (state.places.find(x => x.id === id) || {}).name).filter(Boolean).join(', ');
+    const res = { items: [], liters: 0, price: 0, consumption: null, notes: [], count: { ok: 0, note: 0, problem: 0, outside: 0 } };
     let prev = null;
-    for (const f of fuels) {
-      const issues = [], day = rows.filter(r => r.date === f.date && r.kind === 'služební');
-      if (v.tank > 0 && f.liters > v.tank) issues.push(`natankováno víc, než je objem nádrže (${v.tank} l)`);
-      if (!day.length) issues.push('v modelu se ten den nejede');
+    for (const f of state.fuels) {
+      const problems = [], notes = []; let info = '';
+      const outside = f.date < p.from || f.date > p.to;
+      if (outside) info = 'mimo zvolené období, do součtů se nepočítá';
       else {
-        const m = stationOf(state, f.place);
-        if (!m.home && !m.ids.length) issues.push('místo tankování není přiřazené k žádné lokalitě');
-        else if (!m.home && !day.some(r => m.ids.includes(r.placeId))) issues.push(`v modelu na ten den nezbyla cesta na: ${state.places.filter(p => m.ids.includes(p.id)).map(p => p.name).join(', ')}`);
-      }
-      const block = dayBlock(state, f.date); if (block) issues.push(`den mimo nastavené dny jízd (${block})`);
-      if (f.odo != null) {
-        if (f.odo < state.period.odoStart || f.odo > state.period.odoEnd) issues.push('tachometr je mimo zadaný rozsah');
+        const visits = rows.filter(r => r.date === f.date && r.placeId).map(r => r.placeId), m = stationOf(state, f.place), block = dayBlock(state, f.date);
+        if (!visits.length) problems.push('v modelu se ten den nejede');
         else {
-          const before = rows.filter(r => r.date <= f.date && r.kind !== 'nevysvětlené').pop(), odo = before ? before.odoTo : state.period.odoStart, diff = Math.round(f.odo - odo);
-          if (Math.abs(diff) > Math.max(300, total * 0.05)) issues.push(`tachometr se od modelu liší o ${diff > 0 ? '+' : ''}${diff} km`);
+          info = `v modelu se ten den jede na: ${nameOf(visits)}`;
+          if (!m.home && !m.ids.length) notes.push('stanice není přiřazená k žádné lokalitě, místo proto nejde ověřit');
+          else if (!m.home && !visits.some(id => m.ids.includes(id))) problems.push(`chybí cesta, která by odpovídala stanici (${nameOf(m.ids)})`);
         }
-        if (prev != null && f.odo < prev) issues.push('tachometr je nižší než při předchozím tankování');
-        prev = f.odo;
+        if (v.tank > 0 && f.liters > v.tank) problems.push(`natankováno víc, než je objem nádrže (${v.tank} l)`);
+        if (block) notes.push(`tankování mimo nastavené dny jízd (${block})`);
+        if (f.odo != null) {
+          if (f.odo < p.odoStart || f.odo > p.odoEnd) problems.push('tachometr je mimo zadaný rozsah');
+          else {
+            const before = rows.filter(r => r.date <= f.date && r.kind !== 'nevysvětlené').pop(), odo = before ? before.odoTo : p.odoStart, diff = Math.round(f.odo - odo);
+            if (Math.abs(diff) > Math.max(300, total * 0.05)) problems.push(`tachometr při tankování je o ${Math.abs(diff)} km ${diff > 0 ? 'vyšší' : 'nižší'} než v modelu`);
+          }
+          if (prev != null && f.odo < prev) problems.push('tachometr je nižší než při předchozím tankování');
+          prev = f.odo;
+        }
+        res.liters += f.liters; res.price += f.price || 0;
       }
-      res.items.push({ ...f, issues }); res.liters += f.liters; res.price += f.price || 0;
+      const status = outside ? 'outside' : problems.length ? 'problem' : notes.length ? 'note' : 'ok';
+      res.count[status]++; res.items.push({ ...f, status, problems, notes, detail: [...problems, ...notes, info].filter(Boolean).join('; ') });
     }
+    if (res.items.length === res.count.outside) return res;
     res.consumption = total > 0 ? res.liters / total * 100 : null;
     if (v.consumption > 0 && res.consumption != null) {
       const dev = res.consumption / v.consumption - 1;
@@ -419,5 +427,5 @@
     return res;
   }
 
-  return { LABEL, TOLERANCE, toMs, addDays, isIso, weekday, fmtDate, fmtTime, parseTime, isHoliday, parseNumber, parseOdo, parseDate, norm, parseCsv, FUEL_FIELDS, FUEL_SAMPLE, guessMapping, readFuels, pairKey, pairOf, targets, eligibleDays, validate, generate, placeMatches, stationOf, dayBlock, fuelKm };
+  return { LABEL, TOLERANCE, toMs, addDays, isIso, weekday, fmtDate, fmtTime, parseTime, isHoliday, parseNumber, parseOdo, parseDate, norm, parseCsv, FUEL_FIELDS, FUEL_SAMPLE, guessMapping, readFuels, pairKey, pairOf, targets, eligibleDays, validate, generate, placeMatches, stationOf, dayBlock, FUEL_STATUS, fuelKm };
 });

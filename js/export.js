@@ -37,10 +37,11 @@
     return `<table class="log half">${thead(st, c1)}<tbody>${Object.entries(r.months).map(([m, x]) => `<tr><td>${monthName(m)}</td>${n(x.business)}${n(x.private)}${n(x.unexplained)}${n(x.business + x.private + x.unexplained)}</tr>`).join('')}<tr class="sum"><td>Celkem</td>${n(t.trips)}${n(t.priv)}${n(t.unexplained)}${n(t.total)}</tr></tbody></table>
 <table class="log half">${thead(st, c2)}<tbody>${r.places.map(p => `<tr><td>${esc(p.name)}</td>${n(p.visits)}<td class="n">${pct(p.share)}</td><td class="n">${pct(p.wanted)}</td></tr>`).join('')}</tbody></table>`;
   }
-  const FCOLS = ['Datum', 'Čas', 'Palivo', 'Litry', 'Cena Kč', 'Místo', 'Tachometr', 'Doklad', 'Zjištění proti modelu'];
+  const FCOLS = ['Datum', 'Čas', 'Palivo', 'Litry', 'Cena Kč', 'Místo', 'Tachometr', 'Doklad', 'Stav', 'Vysvětlení'];
+  const fuelCount = c => ['ok', 'note', 'problem', 'outside'].filter(k => c[k]).map(k => `${Core.FUEL_STATUS[k]} ${c[k]}`).join(', ');
   function fuelHtml(st, r) {
     if (!r.fuel.items.length) return '';
-    return `<table class="log">${thead(st, FCOLS)}<tbody>${r.fuel.items.map(f => `<tr class="${f.issues.length ? 'issue' : ''}"><td>${fmtDate(f.date)}</td><td>${esc(f.time)}</td><td>${esc(f.fuel)}</td><td class="n">${num(f.liters, 2)}</td><td class="n">${num(f.price, 2)}</td><td>${esc(f.place)}</td><td class="n">${num(f.odo)}</td><td>${esc(f.doc)}</td><td>${esc(f.issues.join('; ')) || 'bez nálezu'}</td></tr>`).join('')}<tr class="sum"><td colspan="3">Celkem</td><td class="n">${num(r.fuel.liters, 2)}</td><td class="n">${num(r.fuel.price, 2)}</td><td colspan="4">${r.fuel.consumption == null ? '' : `Spotřeba podle tankování ${num(r.fuel.consumption, 1)} l/100 km`}</td></tr></tbody></table>`;
+    return `<table class="log">${thead(st, FCOLS)}<tbody>${r.fuel.items.map(f => `<tr class="fuel-${f.status}"><td>${fmtDate(f.date)}</td><td>${esc(f.time)}</td><td>${esc(f.fuel)}</td><td class="n">${num(f.liters, 2)}</td><td class="n">${num(f.price, 2)}</td><td>${esc(f.place)}</td><td class="n">${num(f.odo)}</td><td>${esc(f.doc)}</td><td class="status">${Core.FUEL_STATUS[f.status]}</td><td>${esc(f.detail)}</td></tr>`).join('')}<tr class="sum"><td colspan="3">Celkem v období</td><td class="n">${num(r.fuel.liters, 2)}</td><td class="n">${num(r.fuel.price, 2)}</td><td colspan="5">Stav: ${fuelCount(r.fuel.count)}${r.fuel.consumption == null ? '' : `. Spotřeba podle tankování ${num(r.fuel.consumption, 1)} l/100 km`}</td></tr></tbody></table>`;
   }
 
   function workbook(st, r) {
@@ -54,7 +55,7 @@
     sum.push([c('Celkem', S.total), c(t.trips, S.total), c(t.priv, S.total), c(t.unexplained, S.total), c(t.total, S.total)]);
     const sheets = [sheet('Kniha jízd', COLS, [11, 8, 8, 24, 24, 30, 12, 12, 9, 13, 20], log), sheet('Souhrn', ['Měsíc', 'Služební km', 'Soukromé km', 'Nevysvětlené km', 'Celkem km'], [28, 16, 16, 18, 16], sum),
       sheet('Lokality', ['Lokalita', 'Návštěvy', 'Podíl v modelu', 'Zadaný podíl'], [34, 14, 18, 18], r.places.map(p => [c(p.name, S.text), c(p.visits, S.int), c(p.share, S.pct), c(p.wanted, S.pct)]))];
-    if (r.fuel.items.length) sheets.push(sheet('Tankování', FCOLS, [11, 8, 12, 10, 12, 24, 12, 16, 50], r.fuel.items.map(f => [c(serial(f.date), S.date), c(f.time, S.text), c(f.fuel, S.text), c(f.liters, S.dec), c(f.price == null ? '' : f.price, S.dec), c(f.place, S.text), c(f.odo == null ? '' : f.odo, S.int), c(f.doc, S.text), c(f.issues.join('; ') || 'bez nálezu', S.text)])));
+    if (r.fuel.items.length) sheets.push(sheet('Tankování', FCOLS, [11, 8, 12, 10, 12, 24, 12, 16, 14, 60], r.fuel.items.map(f => [c(serial(f.date), S.date), c(f.time, S.text), c(f.fuel, S.text), c(f.liters, S.dec), c(f.price == null ? '' : f.price, S.dec), c(f.place, S.text), c(f.odo == null ? '' : f.odo, S.int), c(f.doc, S.text), c(Core.FUEL_STATUS[f.status], S.text), c(f.detail, S.text)])));
     return Xlsx.build(sheets);
   }
   return { esc, num, logHtml, summaryHtml, fuelHtml, workbook };

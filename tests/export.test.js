@@ -20,3 +20,7 @@ test('popisek modelu je na každém listu XLSX i v záhlaví tisku', () => {
   assert.equal(text.split(C.LABEL).length - 1, 4 * 3); assert.equal(C.LABEL, 'GRENKO – modelová kniha jízd pro kontrolu');
   fs.writeFileSync(path.join(os.tmpdir(), 'grenko-test.xlsx'), out);
 });
+test('stav tankování je v náhledu i v XLSX', () => {
+  const html = O.fuelHtml(st, r), text = Buffer.from(O.workbook(st, r)).toString('utf8');
+  for (const x of ['Stav', 'Vysvětlení', C.FUEL_STATUS[r.fuel.items[0].status]]) { assert.ok(html.includes(x), x); assert.ok(text.includes(x), x); }
+});

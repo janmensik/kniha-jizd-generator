@@ -75,7 +75,7 @@ test('CSV, mapování a kontrola tankování', () => {
   const r = C.readFuels(csv, C.guessMapping(csv.header), '1AB 2345');
   assert.equal(r.fuels.length, 2); assert.equal(r.otherPlate, 1); assert.equal(r.errors.length, 1); assert.equal(r.fuels[0].odo, 100900);
   const s = base({ fuels: r.fuels }), g = C.generate(s, 2); invariants(s, g);
-  assert.ok(g.fuel.items[1].issues.some(x => x.includes('nádrže'))); assert.ok(g.fuel.notes.some(x => x.includes('nižší')));
+  assert.ok(g.fuel.items[1].problems.some(x => x.includes('nádrže'))); assert.ok(g.fuel.notes.some(x => x.includes('nižší')));
   const day = g.rows.filter(x => x.date === '2025-01-15'); if (day.length) assert.ok(day.some(x => x.placeId === 'a'));
   assert.equal(C.guessMapping(['Datum', 'Množství', 'Čerpací stanice']).misto, 2);
 });
@@ -124,13 +124,13 @@ test('tankování ve svátek a na stanici po trase dostane správnou cestu', () 
   const fuels = [['2026-02-14', 'Tank ONO, Sukorady (Martinovice 21)'], ['2026-04-03', 'AVIA XPress, Praha - Zličín'], ['2026-10-17', 'Tank ONO, Církvice 227']].map(([date, place]) => ({ date, place, time: '', fuel: 'nafta', liters: 40, price: null, odo: null, doc: '' }));
   const s = base({ fuels, period: { from: '2026-01-01', to: '2026-12-31' }, home: { name: 'Sídlo firmy', address: 'Ulice 1, 110 00 Praha 1' } });
   const none = C.generate(s, 1).fuel.items;
-  assert.ok(none[0].issues.includes('místo tankování není přiřazené k žádné lokalitě')); assert.deepEqual(none[1].issues, ['den mimo nastavené dny jízd (státní svátek)']);
+  assert.equal(none[0].status, 'note'); assert.ok(none[0].detail.includes('stanice není přiřazená')); assert.deepEqual(none[1].notes, ['tankování mimo nastavené dny jízd (státní svátek)']);
   s.stations = { [C.norm(fuels[0].place)]: ['c'], [C.norm(fuels[2].place)]: ['b', 'c'] };
   for (const everyDay of [false, true]) for (let i = 0; i < 100; i++) {
     s.days.everyDay = everyDay;
     const r = C.generate(s, i), on = d => r.rows.filter(x => x.date === d).map(x => x.placeId); invariants(s, r);
     assert.ok(on('2026-02-14').includes('c')); assert.ok(on('2026-04-03').length); assert.ok(on('2026-10-17').some(x => x === 'b' || x === 'c'));
-    assert.deepEqual(r.fuel.items.map(f => f.issues), [['den mimo nastavené dny jízd (sobota)'], ['den mimo nastavené dny jízd (státní svátek)'], ['den mimo nastavené dny jízd (sobota)']]);
+    assert.deepEqual(r.fuel.items.map(f => [f.status, ...f.problems, ...f.notes]), [['note', 'tankování mimo nastavené dny jízd (sobota)'], ['note', 'tankování mimo nastavené dny jízd (státní svátek)'], ['note', 'tankování mimo nastavené dny jízd (sobota)']]);
     // km i skladba cest zůstanou, přesun mění jen dny
     const t = C.generate({ ...s, stations: {} }, i); assert.equal(t.totals.trips, r.totals.trips); assert.deepEqual(t.places, r.places);
     if (everyDay) assert.equal(r.totals.usedDays, Math.min(r.totals.count, r.totals.days)); // přesun žádný den nevyprázdní
@@ -142,7 +142,7 @@ test('hodně tankování i více za den: přesuny drží pravidla dne', () => {
   for (let k = 0; k < 60; k++) fuels.push({ date: C.addDays('2025-01-02', k * 6 - (k % 7 === 0 && k ? 6 : 0)), place: names[k % 5], time: '', fuel: '', liters: 30, price: null, odo: null, doc: '' });
   for (let i = 0; i < 30; i++) {
     const s = base({ fuels }), r = C.generate(s, i); invariants(s, r);
-    assert.ok(!r.fuel.items.some(f => f.issues.includes('v modelu se ten den nejede')));
+    assert.ok(!r.fuel.items.some(f => f.problems.includes('v modelu se ten den nejede')));
     const perDay = {}; r.rows.filter(x => x.purpose === 'návrat').forEach(x => { perDay[x.date] = (perDay[x.date] || 0) + 1; });
     assert.ok(Math.max(...Object.values(perDay)) <= 2);
   }
@@ -152,4 +152,14 @@ test('obec se pozná z adresy, ulice ani číslo ne', () => {
   assert.ok(C.placeMatches('AVIA XPress, Praha - Zličín', { name: 'Sídlo', address: 'Dlouhá 1, 110 00 Praha 1' }));
   assert.ok(!C.placeMatches('Tank ONO, Církvice 227', { name: 'Klient', address: 'Dlouhá 227, 500 02 Hradec Králové' }));
   assert.ok(!C.placeMatches('Shell, Brno', { name: '', address: '' }));
+});
+
+test('tabulka tankování má všechna tankování se stavem', () => {
+  const F = (date, place, liters = 30) => ({ date, place, time: '', fuel: '', liters, price: 100, odo: null, doc: '' });
+  const s = base({ fuels: [F('2024-12-30', 'Kladno'), F('2025-03-03', 'Kladno'), F('2025-04-18', 'Praha'), F('2025-05-05', 'Neznámá'), F('2025-06-03', 'Kladno', 80), F('2026-01-02', 'Brno')] });
+  const f = C.generate(s, 4).fuel;
+  assert.deepEqual(f.items.map(x => x.status), ['outside', 'ok', 'note', 'note', 'problem', 'outside']);
+  assert.ok(f.items[1].detail.includes('Kladno')); assert.deepEqual(f.count, { ok: 1, note: 2, problem: 1, outside: 2 });
+  assert.equal(f.liters, 170); assert.equal(f.price, 400); assert.ok(f.items.every(x => x.detail));
+  const only = C.generate(base({ fuels: [F('2024-12-30', 'Kladno')] }), 1).fuel; assert.equal(only.items.length, 1); assert.equal(only.consumption, null);
 });
