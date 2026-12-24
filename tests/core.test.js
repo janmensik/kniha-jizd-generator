@@ -121,7 +121,7 @@ test('doporučený nájezd podle tankování a spotřeby', () => {
 });
 
 test('tankování ve svátek a na stanici po trase dostane správnou cestu', () => {
-  const fuels = [['2026-02-14', 'Tank ONO, Sukorady (Martinovice 21)'], ['2026-04-03', 'AVIA XPress, Praha - Zličín'], ['2026-10-17', 'Tank ONO, Církvice 227']].map(([date, place]) => ({ date, place, time: '', fuel: 'nafta', liters: 40, price: null, odo: null, doc: '' }));
+  const fuels = [['2026-03-07', 'Benzina, Horní Lhota (Dolní 5)'], ['2026-05-01', 'Shell, Praha - Letňany'], ['2026-09-19', 'Benzina, Dolní Lhota 12']].map(([date, place]) => ({ date, place, time: '', fuel: 'nafta', liters: 40, price: null, odo: null, doc: '' }));
   const s = base({ fuels, period: { from: '2026-01-01', to: '2026-12-31' }, home: { name: 'Sídlo firmy', address: 'Ulice 1, 110 00 Praha 1' } });
   const none = C.generate(s, 1).fuel.items;
   assert.equal(none[0].status, 'note'); assert.ok(none[0].detail.includes('stanice není přiřazená')); assert.deepEqual(none[1].notes, ['tankování mimo nastavené dny jízd (státní svátek)']);
@@ -129,7 +129,7 @@ test('tankování ve svátek a na stanici po trase dostane správnou cestu', () 
   for (const everyDay of [false, true]) for (let i = 0; i < 100; i++) {
     s.days.everyDay = everyDay;
     const r = C.generate(s, i), on = d => r.rows.filter(x => x.date === d).map(x => x.placeId); invariants(s, r);
-    assert.ok(on('2026-02-14').includes('c')); assert.ok(on('2026-04-03').length); assert.ok(on('2026-10-17').some(x => x === 'b' || x === 'c'));
+    assert.ok(on('2026-03-07').includes('c')); assert.ok(on('2026-05-01').length); assert.ok(on('2026-09-19').some(x => x === 'b' || x === 'c'));
     assert.deepEqual(r.fuel.items.map(f => [f.status, ...f.problems, ...f.notes]), [['note', 'tankování mimo nastavené dny jízd (sobota)'], ['note', 'tankování mimo nastavené dny jízd (státní svátek)'], ['note', 'tankování mimo nastavené dny jízd (sobota)']]);
     // km i skladba cest zůstanou, přesun mění jen dny
     const t = C.generate({ ...s, stations: {} }, i); assert.equal(t.totals.trips, r.totals.trips); assert.deepEqual(t.places, r.places);
@@ -149,8 +149,8 @@ test('hodně tankování i více za den: přesuny drží pravidla dne', () => {
 });
 
 test('obec se pozná z adresy, ulice ani číslo ne', () => {
-  assert.ok(C.placeMatches('AVIA XPress, Praha - Zličín', { name: 'Sídlo', address: 'Dlouhá 1, 110 00 Praha 1' }));
-  assert.ok(!C.placeMatches('Tank ONO, Církvice 227', { name: 'Klient', address: 'Dlouhá 227, 500 02 Hradec Králové' }));
+  assert.ok(C.placeMatches('Shell, Praha - Letňany', { name: 'Sídlo', address: 'Dlouhá 1, 110 00 Praha 1' }));
+  assert.ok(!C.placeMatches('Benzina, Dolní Lhota 12', { name: 'Klient', address: 'Dlouhá 12, 500 02 Hradec Králové' }));
   assert.ok(!C.placeMatches('Shell, Brno', { name: '', address: '' }));
 });
 

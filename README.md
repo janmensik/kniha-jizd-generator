@@ -1,38 +1,71 @@
 # GRENKO – modelová kniha jízd pro kontrolu
 
-Statická stránka, která pro jedno vozidlo sestaví **modelovou** knihu jízd ze stavu tachometru, dnů provozu a lokalit s četností návštěv. Pověřená osoba ji porovná se skutečnou knihou jízd od zaměstnance.
+**Aplikace: https://janmensik.github.io/kniha-jizd-generator/**
 
-Jízdy v modelu jsou dopočtené, ne skutečné. Každá tabulka náhledu, každá tištěná stránka i každý list XLSX proto nese popisek „GRENKO – modelová kniha jízd pro kontrolu“. Popisek nejde vypnout a hlídají ho testy.
+Stránka sestaví pro jedno vozidlo **modelovou** knihu jízd ze stavu tachometru, dnů provozu a lokalit, kam se jezdí. Pověřená osoba ji porovná se skutečnou knihou jízd od zaměstnance a snáz pozná, co nedává smysl.
 
-## Spuštění
+![Ukázka modelové knihy jízd se smyšlenými údaji](docs/nahled.png)
 
-Otevřete `index.html` v prohlížeči. Nic se neinstaluje ani nesestavuje.
+> Jízdy v modelu jsou dopočtené, ne skutečné. Model nenahrazuje evidenci jízd. Každá tabulka náhledu, každá tištěná stránka i každý list XLSX proto nese popisek „GRENKO – modelová kniha jízd pro kontrolu“. Popisek nejde vypnout a hlídají ho testy.
+
+## Jak na to
+
+1. **Vozidlo:** vyplňte RZ, spotřebu a objem nádrže.
+2. **Období a kilometry:** zadejte období, stav tachometru na začátku a na konci a soukromé km.
+3. **Dny jízd:** zvolte, kdy se smí jezdit, případně že vozidlo vyjíždí každý povolený den. Doplňte výluky, třeba dovolenou.
+4. **Lokality:** zadejte hlavní adresu a místa, kam se jezdí, s četností, délkou zastávky a důvody jízdy. Vzdálenost vyplňte ručně, nebo ji nechte dohledat.
+5. **Tankování (nepovinné):** nahrajte CSV a stanice po trase přiřaďte k lokalitám.
+6. Vygenerujte knihu, zkontrolujte upozornění a uložte ji jako **XLSX**, nebo ji vytiskněte do **PDF**.
+
+## Tankování
+
+CSV má středníky, desetinnou čárku a kódování UTF-8 nebo Windows-1250. Povinné sloupce jsou `datum`, `litry` a `misto`. Jinak pojmenované sloupce přiřadíte při nahrání. Popis všech sloupců je na stránce, vzor v [ukazky/tankovani.csv](ukazky/tankovani.csv).
+
+```
+datum;cas;rz;palivo;litry;cena_celkem;misto;tachometr;doklad
+15.01.2026;07:42;1AB2345;nafta;48,20;1735,00;Kladno;101050;FP26-0012
+```
+
+Po nahrání stránka ukáže doporučený nájezd: litry natankované v období / spotřeba vozidla × 100. Zadaný tachometr nemění.
+
+Tabulka tankování ve výsledku má u každého řádku stav:
+
+| Stav | Význam |
+|---|---|
+| v pořádku | tankování sedí s modelem |
+| poznámka | není to chyba, třeba svátek nebo stanice bez přiřazené lokality |
+| problém | nesedí místo, objem nádrže nebo tachometr |
+| mimo období | nepočítá se do součtů |
 
 ## Jak se počítá
 
 - Nájezd je rozdíl stavů tachometru. Po odečtení soukromých km zbývá cíl pro služební cesty.
 - Cesty se vybírají podle zadané četnosti lokalit. Tachometr se nikdy nepřekročí, zbytek je v řádku „nevysvětlené km“. Nad 2 % nájezdu se zobrazí upozornění.
-- Délka každé zastávky se losuje v rozmezí od–do zadaném u lokality.
+- Délka zastávky se losuje v rozmezí zadaném u lokality.
+- Den tankování je vždy dnem jízdy, i když je to svátek, víkend nebo výluka. Cesty se kvůli tankování jen přesouvají, jejich počet ani km se nemění.
+- Stanice se s lokalitou spojí podle obce. Stanici po trase jde ručně přiřadit i k více lokalitám.
 - Vzdálenosti se zaokrouhlují na celé km. Soukromé km jsou souhrnně na konci měsíce.
-- Tankování jízdy nepřidává. Vhodná cesta se jen přesune na den tankování a nesoulad se vypíše (místo, objem nádrže, tachometr, spotřeba).
 
-## Vzdálenosti
+## Vaše data
 
-Km lze zadat ručně, nebo dohledat přes [openrouteservice](https://openrouteservice.org) s vlastním bezplatným klíčem. Službě se odesílají jen adresy, případně názvy lokalit bez adresy.
+- Zadání i výsledek zůstávají v local storage vašeho prohlížeče. Aplikace nemá server a nic nesbírá.
+- Ven jdou data jen při dohledání vzdáleností: adresy, případně názvy lokalit bez adresy, dostane [openrouteservice](https://openrouteservice.org) (HeiGIT, Německo). Potřebujete k tomu vlastní bezplatný klíč z [account.heigit.org](https://account.heigit.org). Km můžete zadat i ručně.
+- Na sdíleném počítači má k datům přístup každý, kdo používá stejný profil prohlížeče.
 
-## CSV s tankováním
+**Přenos mezi počítači nebo z místního souboru na web:** ve staré stránce dejte **Uložit zálohu**, v nové **Obnovit zálohu**. Klíč openrouteservice v záloze není, zadejte ho znovu. Zálohu do tohoto veřejného repozitáře neukládejte, jsou v ní RZ, adresy i tankování.
 
-Středník, UTF-8 (čte i Windows-1250), desetinná čárka. Povinné jsou `datum`, `litry` a `misto`, popis všech sloupců je na stránce v části Tankování, vzor v `ukazky/tankovani.csv`. Jinak pojmenované sloupce se přiřadí při nahrání.
+## Vývoj
 
-Po nahrání stránka ukáže doporučený nájezd: litry natankované v období / spotřeba vozidla × 100. Zadaný tachometr nemění.
+Čisté HTML, CSS a JavaScript bez závislostí a sestavení. Místně stačí otevřít `index.html`. Změny ve větvi `main` se na web nasadí samy.
 
-V den tankování se v modelu vždy hledá cesta, i když je to svátek, víkend nebo výluka. Tabulka tankování vypisuje všechna načtená tankování se stavem: v pořádku, poznámka (třeba svátek nebo nepřiřazená stanice), problém (nesedí s modelem) a mimo období. Stanice se s lokalitou spojí podle obce, stanici po trase přiřadíte v části Tankování ručně, i k více lokalitám. Cesty se kvůli tankování jen přesouvají, počet cest ani km se tím nemění.
+| Soubor | Obsah |
+|---|---|
+| `js/core.js` | výpočet, kontrola zadání, čtení CSV |
+| `js/app.js` | formulář, ukládání, zálohy |
+| `js/export.js`, `js/xlsx.js` | náhled, tisk a XLSX |
+| `js/distance.js` | dohledání vzdáleností |
 
-## Data
-
-Vše zůstává v local storage prohlížeče. Zálohu do JSON uložíte tlačítkem v záhlaví, klíč openrouteservice v ní není.
-
-## Testy
+Testy potřebují jen Node.js:
 
 ```
 node --test tests/*.test.js
